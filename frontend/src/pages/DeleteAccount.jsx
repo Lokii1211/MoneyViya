@@ -13,26 +13,26 @@ export default function DeleteAccount() {
   const nav = useNavigate()
   const toast = useToast()
   const [step, setStep] = useState(STEPS.INFO)
+  const [currentPassword, setPassword] = useState('')
   const [confirmText, setConfirmText] = useState('')
 
   const handleDelete = async () => {
-    if (confirmText !== 'DELETE') return
+    if (!currentPassword || confirmText !== 'DELETE') return
     setStep(STEPS.PROCESSING)
 
     try {
-      const result = await api.deleteAccount(phone)
+      const result = await api.deleteAccount(phone, currentPassword)
       if (!result.success) throw new Error('Deletion did not complete')
 
       setStep(STEPS.DONE)
 
       setTimeout(() => {
-        localStorage.clear()
         logout()
         nav('/auth')
       }, 3000)
     } catch (err) {
       console.error('Delete account error:', err)
-      toast.show('Something went wrong deleting your account. Please try again or email lokesh@viya.app.', 'error')
+      toast.show('Deletion was not confirmed. Check your password or contact support.', 'error')
       setStep(STEPS.CONFIRM)
     }
   }
@@ -156,6 +156,7 @@ export default function DeleteAccount() {
               <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10 }}>
                 Type <span style={{ color: '#F44336', fontFamily: 'monospace', letterSpacing: 2 }}>DELETE</span> to confirm:
               </div>
+              <input type="password" className="form-input" value={currentPassword} placeholder="Current password" autoComplete="current-password" onChange={e => setPassword(e.target.value)} />
               <input
                 type="text"
                 value={confirmText}
@@ -187,7 +188,7 @@ export default function DeleteAccount() {
               <button
                 className="logout-btn"
                 onClick={handleDelete}
-                disabled={confirmText !== 'DELETE'}
+                disabled={!currentPassword || confirmText !== 'DELETE'}
                 style={{
                   flex: 2, padding: 14,
                   background: confirmText === 'DELETE' ? '#F44336' : 'var(--bg-secondary)',

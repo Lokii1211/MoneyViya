@@ -15,6 +15,8 @@ SCOPES = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Integration UI is pending account-bound consent.
+        return self.send_error(503, "Integration not yet available")
         """Redirect user to Google OAuth consent screen"""
         try:
             from urllib.parse import urlparse, parse_qs

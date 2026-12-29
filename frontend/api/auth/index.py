@@ -4,6 +4,7 @@ Provides secure registration, password verification, and signed session tokens.
 """
 
 import json
+import sys
 import os
 import re
 import hmac
@@ -14,9 +15,12 @@ import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler
 
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip().rstrip("/")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", ""))).strip()
-AUTH_SECRET = os.getenv("AUTH_SECRET", os.getenv("CRON_SECRET", "viya_secure_session_key_2026")).strip()
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import _account
+
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
+AUTH_SECRET = os.getenv("AUTH_SECRET", "").strip()
 
 ALLOWED_ORIGINS = {
     "https://heyviya.vercel.app",
@@ -31,14 +35,12 @@ def _get_cors_origin(origin_header):
         return "https://heyviya.vercel.app"
     if origin_header in ALLOWED_ORIGINS:
         return origin_header
-    if origin_header.endswith(".vercel.app"):
-        return origin_header
     return "https://heyviya.vercel.app"
 
 
 def _clean_phone(p):
     digits = re.sub(r"\D", "", str(p or ""))
-    return digits[-10:] if len(digits) >= 10 else digits
+    return digits[-10:] if re.fullmatch(r"(?:91)?[0-9]{10}", digits) else ""
 
 
 def _hash_password(password, salt=None):
@@ -65,51 +67,29 @@ def _verify_password(password, stored_hash):
     return False
 
 
-def _generate_token(phone):
-    expiry = int(time.time()) + (86400 * 30)  # 30 days
-    data = f"{phone}:{expiry}"
-    sig = hmac.new(AUTH_SECRET.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()
-    token = base64.b64encode(f"{data}:{sig}".encode("utf-8")).decode("utf-8")
-    return token
-
-
-def _verify_token(token):
-    try:
-        raw = base64.b64decode(token.encode("utf-8")).decode("utf-8")
-        parts = raw.split(":")
-        if len(parts) != 3:
-            return None
-        phone, expiry_str, sig = parts[0], parts[1], parts[2]
-        if int(expiry_str) < time.time():
-            return None
-        data = f"{phone}:{expiry_str}"
-        expected_sig = hmac.new(AUTH_SECRET.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()
-        if hmac.compare_digest(sig, expected_sig):
-            return phone
-    except Exception:
-        pass
-    return None
+from _session import _generate_token, _verify_token, authenticated_phone
 
 
 def _sb_fetch_user(phone):
     if not SUPABASE_URL or not SUPABASE_KEY:
         return None
-    url = f"{SUPABASE_URL}/rest/v1/users?phone=eq.{phone}&select=*"
+    url = f"{SUPABASE_URL}/rest/v1/users?phone=in.({phone},91{phone})&select=*"
     req = urllib.request.Request(
         url,
         headers={
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
+            "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
             "Content-Type": "application/json",
         },
     )
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             rows = json.loads(r.read())
+            if len(rows) > 1:
+                raise RuntimeError("Account needs review")
             return rows[0] if rows else None
-    except Exception as e:
-        print(f"[AUTH] fetch user error: {e}")
-        return None
+    except Exception:
+        raise RuntimeError("Account lookup unavailable") from None
 
 
 def _sb_create_user(data):
@@ -120,8 +100,8 @@ def _sb_create_user(data):
         url,
         data=json.dumps(data).encode("utf-8"),
         headers={
-            "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
+            "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         },
@@ -130,23 +110,18 @@ def _sb_create_user(data):
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             rows = json.loads(r.read())
-            return rows[0] if rows else data
+            return rows[0] if rows else None
     except Exception as e:
         print(f"[AUTH] create user error: {e}")
         return None
 
 
-def _sanitize_user(u):
-    if not u:
-        return None
-    safe = dict(u)
-    safe.pop("password_hash", None)
-    safe.pop("password", None)
-    safe.pop("gmail_access_token", None)
-    safe.pop("gmail_refresh_token", None)
-    safe.pop("otp_code", None)
-    safe.pop("otp_expires_at", None)
-    return safe
+def matches(user, phone, password):
+    if not isinstance(password, str) or not 1 <= len(password) <= 256:
+        return False
+    stored = user.get("password_hash") or user.get("password") or ""
+    legacy = hashlib.sha256((phone + password).encode("utf-8")).hexdigest()
+    return hmac.compare_digest(stored, legacy) or _verify_password(password, stored)
 
 
 class handler(BaseHTTPRequestHandler):
@@ -155,10 +130,11 @@ class handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", _get_cors_origin(origin))
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
-        self.send_header("Access-Control-Allow-Credentials", "true")
+        self.send_header("Vary", "Origin")
 
     def _respond(self, status, payload):
         self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
         self._send_cors()
         self.end_headers()
@@ -169,16 +145,85 @@ class handler(BaseHTTPRequestHandler):
         self._send_cors()
         self.end_headers()
 
+    def do_GET(self):
+        # Readiness exposes only the outcome of a non-personal server grant check.
+        try:
+            if not SUPABASE_KEY or not SUPABASE_URL or len(AUTH_SECRET) < 32:
+                return self._respond(503, {"ready": False})
+            req = urllib.request.Request(SUPABASE_URL + "/rest/v1/rpc/viya_backend_ready",
+                data=b"{}", method="POST", headers={"Content-Type":"application/json",
+                "apikey": SUPABASE_KEY, "x-viya-server": os.environ["VIYA_SERVER_TOKEN"]})
+            with urllib.request.urlopen(req, timeout=7) as res:
+                if json.loads(res.read()) is True:
+                    return self._respond(200, {"ready": True})
+        except Exception:
+            pass
+        return self._respond(503, {"ready": False})
+
     def do_POST(self):
+        if not (SUPABASE_URL and SUPABASE_KEY and len(AUTH_SECRET) >= 32):
+            return self._respond(503, {"ok": False, "error": "Sign-in is unavailable. Please try later."})
+        try:
+            return self._handle()
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return self._respond(400, {"ok": False, "error": "Invalid request"})
+        except Exception:
+            return self._respond(503, {"ok": False, "error": "Could not reach your account. Please retry."})
+
+    def _handle(self):
         content_len = int(self.headers.get("Content-Length", 0))
+        if not 0 < content_len <= 2000000:
+            raise ValueError()
         body = self.rfile.read(content_len) if content_len > 0 else b"{}"
         try:
             payload = json.loads(body.decode("utf-8"))
         except Exception:
             payload = {}
 
-        path = self.path
-        action = payload.get("action") or ("login" if "login" in path else "register" if "register" in path else "login")
+        action = payload.get("action")
+        if action in ("data", "change_password", "verify_session", "plan_vote", "delete_account"):
+            phone = authenticated_phone(self.headers)
+            if not phone:
+                return self._respond(401, {"ok": False, "error": "Please sign in again."})
+            if action == "plan_vote":
+                choice = payload.get("choice")
+                if choice not in ("plus_149", "lower_price", "free"):
+                    raise ValueError()
+                print("VIYA_PLAN_VOTE", choice)
+                return self._respond(200, {"ok": True})
+            if action == "delete_account":
+                user = _sb_fetch_user(phone)
+                if not user or not matches(user, phone, payload.get("currentPassword")):
+                    return self._respond(403, {"ok": False, "error": "Check your password."})
+                # Only a verified server-side database transaction can remove a whole account.
+                req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/rpc/viya_delete_my_account",
+                    data=json.dumps({"account_phone": phone}).encode(), method="POST",
+                    headers={"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""), "Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=15) as response:
+                    if json.loads(response.read()) is not True:
+                        raise RuntimeError()
+                return self._respond(200, {"ok": True})
+            if action == "data":
+                rows = _account.execute(phone, payload, SUPABASE_URL, SUPABASE_KEY)
+                return self._respond(200, {"ok": True, "rows": rows})
+            user = _sb_fetch_user(phone)
+            if not user or user.get("deleted_at"):
+                return self._respond(401, {"ok": False, "error": "Please sign in again."})
+            if action == "verify_session":
+                return self._respond(200, {"ok": True, "user": _account.profile(user)})
+            if not matches(user, phone, payload.get("currentPassword")):
+                return self._respond(403, {"ok": False, "error": "Current password is incorrect."})
+            new = payload.get("newPassword")
+            if not isinstance(new, str) or not 8 <= len(new) <= 256:
+                raise ValueError()
+            req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/users?phone=eq.{user['phone']}",
+                data=json.dumps({"password_hash": _hash_password(new)}).encode(), method="PATCH",
+                headers={"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+                         "Content-Type": "application/json", "Prefer": "return=representation"})
+            with urllib.request.urlopen(req, timeout=10) as response:
+                if len(json.loads(response.read())) != 1:
+                    raise RuntimeError()
+            return self._respond(200, {"ok": True})
 
         if action == "login":
             phone = _clean_phone(payload.get("phone"))
@@ -188,27 +233,20 @@ class handler(BaseHTTPRequestHandler):
                 return
 
             user = _sb_fetch_user(phone)
-            if not user:
-                self._respond(401, {"ok": False, "error": "Account not found. Please register first."})
-                return
-
-            stored_hash = user.get("password_hash") or user.get("password", "")
-            # Check legacy hash: sha256(phone + password)
-            legacy_combo = hashlib.sha256((phone + password).encode("utf-8")).hexdigest()
-            if stored_hash == legacy_combo or _verify_password(password, stored_hash):
+            if user and not user.get("deleted_at") and matches(user, phone, password):
                 token = _generate_token(phone)
-                self._respond(200, {"ok": True, "user": _sanitize_user(user), "token": token})
+                self._respond(200, {"ok": True, "user": _account.profile(user), "token": token})
                 return
 
-            self._respond(401, {"ok": False, "error": "Incorrect password"})
+            self._respond(401, {"ok": False, "error": "Check your phone number and password"})
             return
 
         elif action == "register":
             phone = _clean_phone(payload.get("phone"))
             name = payload.get("name", "").strip()
             password = payload.get("password", "")
-            if len(phone) < 10 or not name or not password:
-                self._respond(400, {"ok": False, "error": "Name, 10-digit phone, and password required"})
+            if len(phone) < 10 or not name or len(name)>80 or not isinstance(password, str) or not 8 <= len(password) <= 256:
+                self._respond(400, {"ok": False, "error": "Enter a name, 10-digit phone and at least 8 password characters"})
                 return
 
             existing = _sb_fetch_user(phone)
@@ -221,30 +259,17 @@ class handler(BaseHTTPRequestHandler):
                 "phone": phone,
                 "name": name,
                 "password_hash": hashed,
-                "monthly_income": float(payload.get("monthly_income", 0) or 0),
-                "monthly_expenses": float(payload.get("monthly_expenses", 0) or 0),
-                "preferred_language": payload.get("preferred_language", "en"),
+                "monthly_income": 0,
+                "monthly_expenses": 0,
+                "language": "en",
                 "currency": "INR",
             }
             created = _sb_create_user(user_data)
             if created:
                 token = _generate_token(phone)
-                self._respond(200, {"ok": True, "user": _sanitize_user(created), "token": token})
+                self._respond(200, {"ok": True, "user": _account.profile(created), "token": token})
                 return
             self._respond(500, {"ok": False, "error": "Could not create user"})
-            return
-
-        elif action == "verify_session":
-            token = payload.get("token", "")
-            phone = _verify_token(token)
-            if not phone:
-                self._respond(401, {"ok": False, "error": "Invalid or expired session"})
-                return
-            user = _sb_fetch_user(phone)
-            if user:
-                self._respond(200, {"ok": True, "user": _sanitize_user(user)})
-                return
-            self._respond(404, {"ok": False, "error": "User not found"})
             return
 
         self._respond(400, {"ok": False, "error": "Invalid action"})

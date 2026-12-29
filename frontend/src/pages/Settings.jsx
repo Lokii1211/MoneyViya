@@ -76,8 +76,8 @@ export default function Settings() {
         {/* Premium & Growth */}
         <div className="card" style={{ padding: '4px 16px', marginBottom: 16 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)', padding: '12px 0 4px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Plan & Rewards</div>
-          <SettingsLink label="⭐ Upgrade to Premium" desc="Unlock unlimited AI, tax planning, family mode" icon={Crown} onClick={() => nav('/premium')} />
-          <SettingsLink label="Invite Friends" desc="Give ₹50, Get ₹50 — referral rewards" icon={Gift} onClick={() => nav('/referral')} />
+          <SettingsLink label="Plans and pricing" desc="See what’s free and vote on Viya Plus" icon={Crown} onClick={() => nav('/premium')} />
+          <SettingsLink label="Invite Friends" desc="Share the free Viya demo" icon={Gift} onClick={() => nav('/referral')} />
         </div>
 
         {/* Notifications */}

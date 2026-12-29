@@ -1,4 +1,4 @@
-const CACHE_NAME = 'viya-v13';
+const CACHE_NAME = 'viya-v14';
 const STATIC_ASSETS = [
   '/',
   '/logo.png',
@@ -17,7 +17,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys => 
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('viya-') && k !== CACHE_NAME).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -27,12 +27,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   
-  // Always go to network for API calls
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(event.request).catch(() => new Response('{"error":"offline"}', { headers: { 'Content-Type': 'application/json' } })));
-    return;
-  }
-  
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
+      url.pathname.startsWith('/api/') || url.search || event.request.headers.has('Authorization')) return;
   // Network-first for navigation (HTML pages)
   if (event.request.mode === 'navigate') {
     event.respondWith(

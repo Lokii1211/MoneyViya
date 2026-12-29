@@ -1,84 +1,82 @@
-import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import {
-  Wallet, Flame, Heart, Bell, MessageCircle, Target,
-  Shield, ArrowRight,
-} from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ArrowUpRight, Coffee, Utensils, Bus, RotateCcw, Check, Wallet, Goal, Bell } from 'lucide-react'
+import { formatINR } from '../lib/utils'
+import './Welcome.css'
 
-const FEATURES = [
-  { icon: <Wallet size={20} />, title: 'Expenses & Budget', desc: 'Log spending in seconds, track budgets by category, see where your money actually goes.' },
-  { icon: <Target size={20} />, title: 'Savings Goals', desc: 'Set a target, add money as you save, watch real progress with milestone celebrations.' },
-  { icon: <Flame size={20} />, title: 'Habits & Streaks', desc: 'Build daily habits with streak tracking — workouts, reading, water, anything you want to stick to.' },
-  { icon: <Heart size={20} />, title: 'Health Log', desc: 'Steps, sleep, water, weight, mood — one place for your daily wellness, with a real health score.' },
-  { icon: <Bell size={20} />, title: 'Smart Reminders', desc: 'Daily, weekly, monthly, or one-time — reminders that reach you on WhatsApp, not just in-app.' },
-  { icon: <MessageCircle size={20} />, title: 'Ask Viya', desc: 'An AI you can talk to in plain language — log an expense, check in on a habit, ask for advice.' },
+const samples = [
+  { label: 'Lunch', amount: 180, icon: Utensils, note: 'Lunch-ku ₹180 spend pannen' },
+  { label: 'Bus', amount: 35, icon: Bus, note: 'Bus ticket ₹35' },
+  { label: 'Tea', amount: 20, icon: Coffee, note: 'Spent ₹20 on tea' },
+]
+const features = [
+  [Wallet, 'Catch the small spends', 'Log purchases in chat or add them by hand. See today’s spending and your monthly total together.'],
+  [Goal, 'Save for something real', 'Give your next trip or emergency fund a target. Add to it as you save.'],
+  [Bell, 'Remember the due date', 'Keep rent, phone bills and recurring payments in one list. Set reminders before they slip your mind.'],
 ]
 
 export default function Landing() {
-  const nav = useNavigate()
-
-  return (
-    <div className="landing">
-      <header className="landing-nav">
-        <div className="landing-brand">
-          <img src="/logo.png" alt="Viya" className="landing-logo" />
-          <span>Viya</span>
+  const [ids, setIds] = useState([0])
+  const [sample, setSample] = useState(1)
+  const spent = ids.reduce((total, i) => total + samples[i].amount, 0)
+  const done = ids.length === samples.length
+  const record = () => {
+    if (done) { setIds([]); setSample(0); return }
+    const next = [...ids, sample]
+    setIds(next)
+    setSample(samples.findIndex((_, i) => !next.includes(i)))
+  }
+  return <div className="welcome">
+    <header><Link className="viya-brand" to="/"><img src="/logo-192.png" alt=""/>Viya</Link>
+      <nav><a href="#how">How it works</a><a href="#questions">FAQ</a><Link className="login" to="/auth">Sign in <ArrowUpRight size={16}/></Link></nav>
+    </header>
+    <main id="main-content">
+      <section className="first">
+        <div className="pitch">
+          <span className="eyebrow">Personal finance for India</span>
+          <h1>Where did my<br/><em>money go?</em></h1>
+          <p>Tell Viya what you spent in English, Hindi or Tanglish. See what’s left in your daily budget and how much you’ve spent this month.</p>
+          <Link className="start" to="/auth?mode=register">Start tracking free <ArrowRight size={20}/></Link>
+          <small>No bank connection or card needed.</small>
         </div>
-        <button className="btn-secondary landing-nav-cta" onClick={() => nav('/auth')}>Sign In</button>
-      </header>
-
-      <section className="landing-hero">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <h1 className="landing-h1">Your money, habits, and health — in one place, run by AI.</h1>
-          <p className="landing-lede">
-            Viya is a personal life assistant: track expenses and savings goals, build daily habits,
-            log your health, and get reminders that actually reach you — on WhatsApp or in the app.
-          </p>
-          <div className="landing-cta-row">
-            <button className="btn-primary landing-cta" onClick={() => nav('/auth')}>
-              Get Started <ArrowRight size={16} />
+        <div className="try" id="demo">
+          <div className="sheet">
+            <div className="demo-head"><strong>Try a sample day</strong><span>Demo only</span></div>
+            <div className="balance">
+              <span>Left today</span>
+              <strong aria-live="polite">{formatINR(500 - spent)}</strong>
+              <div className="rail"><i style={{width: spent / 5 + '%'}}/></div>
+              <div className="meta"><span>{formatINR(spent)} spent</span><span>₹500 budget</span></div>
+            </div>
+            <div className="purchases">
+              {ids.length === 0 && <p>Start with a sample purchase below.</p>}
+              {ids.map(i => {
+                const { label, amount, icon:Icon } = samples[i]
+                return <div key={i}><span><Icon size={17}/></span>{label}<b>−{formatINR(amount)}</b></div>
+              })}
+            </div>
+            {!done && <div className="choices">{samples.map(({label}, i) =>
+              <button key={i} disabled={ids.includes(i)} aria-pressed={sample===i} onClick={() => setSample(i)}>{ids.includes(i) && <Check size={13}/>}{label}</button>)}</div>}
+            <button className="add-sample" onClick={record}>
+              {done ? <>Reset demo <RotateCcw size={17}/></> : <>Add “{samples[sample].note}” <ArrowRight size={18}/></>}
             </button>
-            <button className="btn-secondary landing-cta" onClick={() => nav('/auth')}>Sign In</button>
           </div>
-        </motion.div>
-      </section>
-
-      <section className="landing-features">
-        <h2 className="landing-section-title">Everything in one app</h2>
-        <div className="landing-grid">
-          {FEATURES.map((f, i) => (
-            <motion.div
-              key={f.title}
-              className="landing-feature-card"
-              initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: i * 0.05 }}
-            >
-              <div className="landing-feature-icon">{f.icon}</div>
-              <div className="landing-feature-title">{f.title}</div>
-              <p className="landing-feature-desc">{f.desc}</p>
-            </motion.div>
-          ))}
         </div>
       </section>
-
-      <section className="landing-privacy">
-        <Shield size={18} />
-        <span>Your data is yours. We never sell it, and you can delete your account and everything in it, anytime.</span>
+      <section id="how">
+        <h2>From the first chai to the last bill</h2>
+        <div>{features.map(([Icon,title,copy]) => <article key={title}><Icon size={23}/><h3>{title}</h3><p>{copy}</p></article>)}</div>
       </section>
-
-      <footer className="landing-footer">
-        <div className="landing-footer-links">
-          <a href="/terms">Terms</a>
-          <span>·</span>
-          <a href="/privacy">Privacy</a>
-          <span>·</span>
-          <a href="/help">Help</a>
+      <section id="questions">
+        <h2>Before you start</h2>
+        <div>
+          <details><summary>Do I need to connect my bank?</summary><p>No. You can enter a purchase yourself or describe it in chat. The sample above stays on this page.</p></details>
+          <details><summary>Can I use Tanglish?</summary><p>Yes. Try “Lunch-ku ₹180 spend pannen”. Review the amount and category in Money after Viya logs it.</p></details>
+          <details><summary>What does Viya cost?</summary><p>Expense tracking, savings goals and monthly CSV export are free. Paid plans are still being evaluated.</p></details>
+          <details><summary>Can I download my expenses?</summary><p>Open Money and choose Export CSV to download the current month’s entries. Keep the file somewhere private.</p></details>
         </div>
-        <div className="landing-footer-copy">© {new Date().getFullYear()} Viya</div>
-      </footer>
-    </div>
-  )
+      </section>
+    </main>
+    <footer><strong>Viya</strong><Link to="/help">Help</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></footer>
+  </div>
 }

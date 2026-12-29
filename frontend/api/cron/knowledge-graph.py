@@ -22,8 +22,8 @@ import urllib.request
 import urllib.error
 from http.server import BaseHTTPRequestHandler
 
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 
 # Converts a bill's billing frequency into a monthly-equivalent cash-flow
 # weight, so a yearly insurance premium doesn't outweigh a monthly EMI 12x
@@ -37,7 +37,7 @@ def _sb_get(path):
     try:
         req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/{path}",
-            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+            headers={"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", "")},
         )
         with urllib.request.urlopen(req, timeout=8) as r:
             return json.loads(r.read()) or []
@@ -50,7 +50,7 @@ def _sb_delete_edges(phone):
     try:
         req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/kg_edges?user_phone=eq.{phone}", method="DELETE",
-            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+            headers={"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", "")},
         )
         urllib.request.urlopen(req, timeout=8)
     except Exception as e:
@@ -64,7 +64,7 @@ def _sb_insert_edges(rows):
         req = urllib.request.Request(
             f"{SUPABASE_URL}/rest/v1/kg_edges", data=json.dumps(rows).encode(), method="POST",
             headers={
-                "apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
+                "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
                 "Content-Type": "application/json", "Prefer": "return=minimal",
             },
         )
@@ -114,7 +114,7 @@ class handler(BaseHTTPRequestHandler):
         try:
             auth = self.headers.get("Authorization", "")
             cron_secret = os.getenv("CRON_SECRET", "")
-            if cron_secret and auth != f"Bearer {cron_secret}":
+            if not cron_secret or auth != f"Bearer {cron_secret}":
                 self._respond(401, {"error": "Unauthorized"})
                 return
             if not SUPABASE_URL or not SUPABASE_KEY:

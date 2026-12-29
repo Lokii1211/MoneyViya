@@ -52,7 +52,7 @@ export default function Review() {
         {loading ? (
           <div className="review-loading">Analyzing your data...</div>
         ) : (
-          <div className="review-content" dangerouslySetInnerHTML={{ __html: review.replace(/\n/g, '<br/>') }} />
+          <div className="review-content" style={{whiteSpace:'pre-wrap'}}>{review}</div>
         )}
       </div>
     </div>

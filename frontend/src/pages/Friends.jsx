@@ -79,7 +79,7 @@ export default function Friends() {
   }
 
   const sendRequest = async () => {
-    const clean = friendPhone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
+    const clean = friendPhone.replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '').slice(-10)
     if (clean.length !== 10) { showToast('❌ Enter valid 10-digit number'); return }
     if (clean === phone) { showToast("❌ Can't add yourself!"); return }
     const target = await api.getUser(clean)

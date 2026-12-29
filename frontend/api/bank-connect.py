@@ -90,6 +90,8 @@ def fetch_data(consent_id):
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Integration UI is pending account-bound consent.
+        return self.send_error(503, "Integration not yet available")
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
         action = params.get("action", ["status"])[0]
@@ -120,6 +122,8 @@ class handler(BaseHTTPRequestHandler):
             self._respond(400, {"error": "Unknown action"})
 
     def do_POST(self):
+        # Integration UI is pending account-bound consent.
+        return self.send_error(503, "Integration not yet available")
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(length)) if length else {}

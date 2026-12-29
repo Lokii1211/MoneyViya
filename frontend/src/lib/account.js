@@ -1,0 +1,53 @@
+export function cleanPhone(phone) {
+  const digits = String(phone ?? '').replace(/\D/g, '')
+  return /^(?:91)?\d{10}$/.test(digits) ? digits.slice(-10) : ''
+}
+
+export function sessionHeaders() {
+  return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (localStorage.getItem('mv_token') || '') }
+}
+
+export function validAmount(value) {
+  return /^\d{1,10}(\.\d{1,2})?$/.test(String(value)) && Number(value) > 0
+}
+
+// Indian ledger dates are independent of the device and server time zones.
+const IST = 330 * 60000
+export function ledgerDate(date) {
+  // Postgres stores transaction.created_at as a UTC timestamp without a zone.
+  const utc = typeof date === 'string' && /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?$/.test(date) ? date + 'Z' : date
+  return new Date(new Date(utc).getTime() + IST).toISOString().slice(0, 10)
+}
+
+export function monthWindow(now) {
+  const date = new Date(new Date(now).getTime() + IST)
+  return [0, 1].map(i => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + i, 1) - IST).toISOString())
+}
+
+export function totals(rows, now = new Date()) {
+  const today = ledgerDate(now)
+  let income = 0, expense = 0, spent = 0
+  for (const t of rows) {
+    if (!t.created_at || !Number.isFinite(Date.parse(t.created_at))) continue
+    const date = ledgerDate(t.created_at)
+    if (!date.startsWith(today.slice(0,7)) || !validAmount(t.amount)) continue
+    const paise = Math.round(Number(t.amount) * 100)
+    if (t.type === 'income') income += paise
+    if (t.type === 'expense') {
+      expense += paise
+      if (date === today) spent += paise
+    }
+  }
+  return { income: income / 100, expense: expense / 100, todaySpent: spent / 100, net: (income - expense) / 100 }
+}
+
+export function ledgerCSV(rows) {
+  const quote = v => {
+    let text = String(v ?? '').replace(/[\r\n\t]/g, ' ')
+    if (/^\s*[=+@-]/.test(text)) text = "'" + text
+    return '"' + text.replaceAll('"', '""') + '"'
+  }
+  return ['Date (IST),Type,Amount (INR),Category,Note', ...rows.map(t =>
+    [ledgerDate(t.created_at), t.type, t.amount, t.category, t.description].map(quote).join(',')
+  )].join('\r\n')
+}

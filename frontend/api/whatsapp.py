@@ -21,6 +21,9 @@ import os
 import sys
 import json
 import secrets
+import hashlib
+import hmac
+import re
 from datetime import datetime, timedelta
 from typing import Optional, Union, Tuple, Dict, Any
 from http.server import BaseHTTPRequestHandler
@@ -29,12 +32,14 @@ from urllib.parse import parse_qs, urlparse
 # Ensure api directory is on sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from _session import _generate_token, AUTH_SECRET
+from _account import profile
 import chat
 import whatsapp_client
 from whatsapp_utils import format_phone
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", os.getenv("VITE_SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY", os.getenv("VITE_SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "").strip()
 
 
@@ -56,8 +61,9 @@ def send_otp_handler(phone: str) -> tuple[bool, str]:
     otp = generate_otp()
     expires_at = (datetime.utcnow() + timedelta(minutes=10)).isoformat() + "Z"
 
-    # Upsert user record with new OTP code and expiration
-    chat.sb_post("users", {"phone": short}, upsert=True)
+    # Sign-in only. Registration must never overwrite an existing user.
+    if not chat.sb_get(f"users?phone=eq.{short}&select=phone"):
+        return False, "Register with a password first, or retry later."
     update_res = chat.sb_patch("users", f"phone=eq.{short}", {
         "otp_code": otp,
         "otp_expires_at": expires_at
@@ -84,7 +90,7 @@ def verify_otp_handler(phone: str, otp: str) -> tuple[bool, str, dict | None]:
     short = _norm_phone(phone)
     clean_otp = (otp or "").strip()
 
-    if not short or not clean_otp:
+    if not short or not re.fullmatch(r"[0-9]{6}", clean_otp):
         return False, "Phone and OTP are required.", None
 
     users = chat.sb_get(f"users?phone=eq.{short}&select=*")
@@ -98,20 +104,24 @@ def verify_otp_handler(phone: str, otp: str) -> tuple[bool, str, dict | None]:
     if not db_otp or db_otp != clean_otp:
         return False, "Invalid OTP. Please check and try again.", None
 
+    if not expires_at_str:
+        return False, "Request a new code.", None
     if expires_at_str:
         try:
             exp_clean = expires_at_str.replace("Z", "+00:00")
             if datetime.fromisoformat(exp_clean) < datetime.now(datetime.fromisoformat(exp_clean).tzinfo):
                 return False, "OTP has expired. Please request a new code.", None
         except Exception as e:
-            print(f"[OTP Verify] Expiry check warning: {e}")
+            return False, "Request a new code.", None
 
     # Clear OTP once verified to prevent replay attacks
-    chat.sb_patch("users", f"phone=eq.{short}", {
+    consumed = chat.sb_patch("users", f"phone=eq.{short}&otp_code=eq.{clean_otp}", {
         "otp_code": None,
         "otp_expires_at": None
     })
 
+    if not consumed:
+        return False, "Please request a new code.", None
     # Remove sensitive fields before returning user
     user.pop("password_hash", None)
     user.pop("otp_code", None)
@@ -179,7 +189,7 @@ class handler(BaseHTTPRequestHandler):
             challenge = params.get("hub.challenge", [""])[0]
 
             if mode == "subscribe":
-                if token == WHATSAPP_VERIFY_TOKEN or not WHATSAPP_VERIFY_TOKEN:
+                if WHATSAPP_VERIFY_TOKEN and hmac.compare_digest(token, WHATSAPP_VERIFY_TOKEN):
                     self.send_response(200)
                     self.send_header("Content-Type", "text/plain")
                     self.end_headers()
@@ -189,24 +199,8 @@ class handler(BaseHTTPRequestHandler):
                     self._respond(403, {"error": "Verification token mismatch"})
                     return
 
-            # 2. OTP Operations
-            action = params.get("action", [""])[0]
-            phone = params.get("phone", [""])[0]
-            otp_code = params.get("otp", [""])[0]
-
-            if action == "send_otp":
-                ok, msg = send_otp_handler(phone)
-                self._respond(200 if ok else 400, {"success": ok, "message": msg})
-                return
-
-            if action == "verify_otp":
-                ok, msg, user = verify_otp_handler(phone, otp_code)
-                resp = {"success": ok, "message": msg}
-                if user:
-                    resp["user"] = user
-                self._respond(200 if ok else 400, resp)
-                return
-
+            if "action" in params:
+                return self._respond(405, {"error": "Use POST"})
             # Default status response
             self._respond(200, {"status": "ok", "service": "Viya WhatsApp Cloud API & OTP Webhook"})
 
@@ -228,6 +222,11 @@ class handler(BaseHTTPRequestHandler):
             phone = data.get("phone", "")
             otp_code = data.get("otp", "")
 
+            if action in ("send_otp", "verify_otp"):
+                if not os.getenv("WHATSAPP_PHONE_NUMBER_ID"):
+                    return self._respond(503, {"success":False, "message":"WhatsApp login is unavailable. Sign in with your password."})
+                if not re.fullmatch(r"[0-9]{10}", str(phone)) or len(AUTH_SECRET) < 32:
+                    return self._respond(400, {"success": False, "message": "Check your number or try later."})
             # OTP Operations via POST
             if action == "send_otp":
                 ok, msg = send_otp_handler(phone)
@@ -238,11 +237,16 @@ class handler(BaseHTTPRequestHandler):
                 ok, msg, user = verify_otp_handler(phone, otp_code)
                 resp = {"success": ok, "message": msg}
                 if user:
-                    resp["user"] = user
+                    resp.update(user=profile(user), token=_generate_token(phone))
                 self._respond(200 if ok else 400, resp)
                 return
 
             # Meta Inbound Message Webhook
+            secret = os.getenv("WHATSAPP_APP_SECRET", "").strip()
+            signature = self.headers.get("X-Hub-Signature-256", "")
+            expected = "sha256=" + hmac.new(secret.encode(), body_bytes, hashlib.sha256).hexdigest()
+            if not secret or not hmac.compare_digest(signature, expected):
+                return self._respond(403, {"error": "Webhook unavailable"})
             handle_incoming_webhook(data)
             self._respond(200, {"status": "EVENT_RECEIVED", "success": True})
 
@@ -257,6 +261,7 @@ class handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "") if hasattr(self, "headers") and self.headers else ""
         allowed = origin if (origin in {"https://heyviya.vercel.app", "http://localhost:5173", "http://localhost:3000", "capacitor://localhost"} or origin.endswith(".vercel.app")) else "https://heyviya.vercel.app"
         self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", allowed)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")

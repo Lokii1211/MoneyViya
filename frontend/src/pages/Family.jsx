@@ -47,7 +47,7 @@ export default function Family() {
   }
 
   const sendInvite = async () => {
-    const clean = invitePhone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
+    const clean = invitePhone.replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '').slice(-10)
     if (clean.length !== 10) return flash('Enter valid 10-digit number')
     if (clean === phone) return flash("You can't invite yourself!")
     if (members.length >= 4) return flash('Maximum 4 family members!')

@@ -3,10 +3,7 @@ export function formatINR(num, showSign = false) {
   if (num == null || isNaN(num)) return '₹0'
   const n = Number(num), abs = Math.abs(n)
   const sign = n < 0 ? '-' : (showSign && n > 0 ? '+' : '')
-  const str = abs.toFixed(0)
-  if (str.length <= 3) return `${sign}₹${str}`
-  const last3 = str.slice(-3), rest = str.slice(0, -3)
-  return `${sign}₹${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${last3}`
+  return sign + '₹' + abs.toLocaleString('en-IN', {maximumFractionDigits: 2})
 }
 export function formatINRShort(num) {
   const n = Math.abs(Number(num))
@@ -48,7 +45,7 @@ export function getCategoryColor(c) {
 }
 export function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
 export function haptic(type = 'light') { if (navigator.vibrate) navigator.vibrate({ light: 10, medium: 25, heavy: 50 }[type] || 10) }
-export function formatPhone(p) { const c = p?.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10) || ''; return c.length === 10 ? `+91 ${c.slice(0, 5)} ${c.slice(5)}` : p || '' }
+export function formatPhone(p) { const c = p?.replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '').slice(-10) || ''; return c.length === 10 ? `+91 ${c.slice(0, 5)} ${c.slice(5)}` : p || '' }
 export function streakText(s) { if (s >= 30) return '🔥 Legendary!'; if (s >= 14) return '🔥 On fire!'; if (s >= 7) return '🔥 Great!'; if (s >= 3) return '🔥 Building!'; return s > 0 ? '✨ Started!' : '' }
 
 // Animated count-up hook

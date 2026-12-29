@@ -1,9 +1,10 @@
+import { api } from './lib/supabase'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AppProvider, useApp } from './lib/store'
 import { ToastProvider } from './components/Toast'
 import Layout from './components/Layout'
-import Splash from './pages/Splash'
+
 import { HomeSkeleton } from './components/SkeletonLoader'
 import OfflineBanner from './components/OfflineBanner'
 import './index.css'
@@ -87,16 +88,36 @@ function RootRoute() {
 }
 
 function AppContent() {
-  const [showSplash, setShowSplash] = useState(true)
-  const { theme } = useApp()
-
+  const { theme, isLoggedIn, logout, login, token } = useApp()
+  const [status, setStatus] = useState(() => isLoggedIn ? 'checking' : 'ready')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme || 'light')
   }, [theme])
-
-  if (showSplash) {
-    return <Splash onComplete={() => setShowSplash(false)} />
-  }
+  useEffect(() => {
+    const expire = () => { logout(); setStatus('ready') }
+    const sync = e => { if (e.key === 'mv_token' && e.newValue !== token) window.location.reload() }
+    window.addEventListener('viya:expired', expire)
+    window.addEventListener('storage', sync)
+    let active = true
+    if (isLoggedIn && status === 'checking') {
+      if (!token || token !== localStorage.getItem('mv_token')) expire()
+      else api.verifySession().then(({user}) => {
+        if (active) { login(user.phone, token, user); setStatus('ready') }
+      }).catch(() => { if (active && localStorage.getItem('mv_token')) setStatus('offline') })
+    }
+    return () => {
+      active = false
+      window.removeEventListener('viya:expired', expire)
+      window.removeEventListener('storage', sync)
+    }
+  }, [attempt, token, isLoggedIn, status, logout, login])
+  if (status === 'checking') return <PageLoader />
+  if (status === 'offline') return <main className="page" role="alert">
+    <p>We couldn’t verify your session. Check your connection and retry.</p>
+    <button className="btn-primary" onClick={() => { setAttempt(n => n + 1); setStatus('checking') }}>Retry</button>
+    <button className="btn-secondary" onClick={() => { logout(); setStatus('ready') }}>Sign out</button>
+  </main>
 
   return (
     <>
@@ -104,7 +125,7 @@ function AppContent() {
       <OfflineBanner />
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/auth" element={<Auth />} />
+          <Route path="/auth" element={isLoggedIn ? <Navigate to="/" replace /> : <Auth />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/help" element={<Help />} />

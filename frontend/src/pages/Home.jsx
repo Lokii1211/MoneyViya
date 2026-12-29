@@ -1,9 +1,10 @@
+import { totals } from '../lib/account'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
-import { useCountUp, getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
+import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
 import { t } from '../lib/i18n'
 import { TrendingUp, TrendingDown, Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
 
@@ -47,6 +48,8 @@ export default function Home() {
   const [goals, setGoals] = useState([])
   const [bills, setBills] = useState([])
   const [reminders, setReminders] = useState([])
+  const [failed, setFailed] = useState(false)
+  const [monthly, setMonthly] = useState([])
   const [loading, setLoading] = useState(true)
   const nav = useNavigate()
   const period = getPeriod()
@@ -58,32 +61,27 @@ export default function Home() {
     if (phone) {
       Promise.all([
         api.getUser(phone), api.getHabits(phone), api.getCheckins(phone),
-        api.getGoals(phone), api.getBills(phone), api.getUserReminders(phone),
-      ]).then(([d, h, c, g, b, r]) => {
-        if (d) { setData(d); setUser(p => ({ ...p, ...d })) }
+        api.getGoals(phone), api.getBills(phone), api.getUserReminders(phone), api.monthTransactions(phone),
+      ]).then(([d, h, c, g, b, r, entries]) => {
+        if (!d) throw new Error()
+        setMonthly(entries)
+        if (d) { setData(d); setUser(({ recent_transactions, ...prev }) => ({ ...prev, name: d.name, daily_budget: d.daily_budget })) }
         if (h) setHabits(h); if (c) setCheckins(c)
         if (g) setGoals(g); if (b) setBills(b)
         if (r) setReminders(r)
         setLoading(false)
-      }).catch(() => setLoading(false))
+      }).catch(() => { setFailed(true); setLoading(false) })
     }
   }, [phone])
 
-  const allTxns = data?.recent_transactions || []
-  const income = allTxns.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0) || data?.monthly_income || 0
-  const expense = allTxns.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0) || data?.monthly_expenses || 0
-  const savings = Math.max(income - expense, 0)
+  const { income, expense, todaySpent, net: savings } = totals(monthly)
   const budget = data?.daily_budget || 1000
   const name = data?.name || user?.name || 'User'
-  const todaySpent = allTxns.filter(t => t.type === 'expense' && new Date(t.created_at).toDateString() === new Date().toDateString()).reduce((s, t) => s + Number(t.amount), 0)
-  const moneyLeft = Math.round(budget - todaySpent)
+  const moneyLeft = Math.round((budget - todaySpent) * 100) / 100
   const maxStreak = habits.reduce((m, h) => Math.max(m, h.current_streak || 0), 0)
   const totalHabits = habits.length
   const todayDone = checkins.length
   const budgetPct = income > 0 ? Math.round((expense / income) * 100) : 0
-  const animatedMoney = useCountUp(Math.abs(moneyLeft), 900)
-  const animatedIncome = useCountUp(income, 700)
-  const animatedExpense = useCountUp(expense, 700)
 
   // Reminders due today — same freq/weekday/month_date matching the WhatsApp
   // cron uses server-side, so the brief agrees with what's about to fire.
@@ -120,7 +118,7 @@ export default function Home() {
   while (briefItems.length < 3) { briefItems.push({ ...poolItems[briefItems.length % poolItems.length], to: '/chat?q=' + encodeURIComponent(poolItems[briefItems.length % poolItems.length].text) }); if (briefItems.length >= 3) break }
 
   const actions = [
-    { icon: <Plus size={18}/>,        label: 'Add Expense', to: '/expenses',  color: 'var(--viya-success)' },
+    { icon: <Plus size={18}/>,        label: 'Add Expense', to: '/expenses?add=1',  color: 'var(--viya-success)' },
     { icon: <Target size={18}/>,      label: 'Goals',       to: '/goals',     color: 'var(--viya-error)' },
     { icon: <Flame size={18}/>,       label: 'Habits',      to: '/habits',    color: 'var(--viya-gold-500)' },
     { icon: <Bell size={18}/>,        label: 'Reminders',   to: '/reminders', color: 'var(--primary)' },
@@ -136,7 +134,7 @@ export default function Home() {
   return (
     <>
     <div className="page page-padded">
-      {loading ? (
+      {failed ? <div role="alert" className="card">We couldn’t load your totals. <button className="btn-secondary" onClick={() => location.reload()}>Retry</button></div> : loading ? (
         <div>
           <motion.div {...anim(0)} className="home-greeting">
             <div className="skeleton" style={{ width: 44, height: 44, borderRadius: '50%' }} />
@@ -175,20 +173,20 @@ export default function Home() {
 
           {/* Connect Bank card — show if no SMS and no bank connected */}
           {!smsEnabled && (
-            <div className="insight-card" onClick={() => nav('/bank-connect')}>
+            <div className="insight-card" onClick={() => nav('/expenses?add=1')}>
               <div className="insight-icon">
                 <Link2 size={20} />
               </div>
               <div className="insight-text">
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>Auto-track expenses</div>
-                <div style={{ fontSize: 12, color: 'var(--text2)' }}>Connect bank SMS or sync bank account</div>
+                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>Log a purchase</div>
+                <div style={{ fontSize: 12, color: 'var(--text2)' }}>Enter an amount or scan a receipt</div>
               </div>
               <button
                 className="btn-primary"
-                onClick={(e) => { e.stopPropagation(); nav('/bank-connect') }}
+                onClick={(e) => { e.stopPropagation(); nav('/expenses?add=1') }}
                 style={{ padding: '8px 16px', fontSize: 12, borderRadius: 10 }}
               >
-                Connect
+                Add
               </button>
             </div>
           )}
@@ -232,9 +230,9 @@ export default function Home() {
           {/* Hero stat cards */}
           <div className="stat-grid">
             <div onClick={() => nav('/expenses')} className="hero-card green clickable">
-              <div className="stat-card-label">Money Left</div>
+              <div className="stat-card-label">Left today</div>
               <div className="num-m num-28" style={{ color: moneyLeft >= 0 ? '#fff' : '#FFB3B3' }}>
-                {formatINR(moneyLeft < 0 ? -animatedMoney : animatedMoney)}
+                {formatINR(moneyLeft)}
               </div>
               <div className="stat-card-sub">
                 {moneyLeft >= 0 ? <TrendingUp size={12}/> : <TrendingDown size={12}/>} ₹{budget} daily budget
@@ -243,7 +241,7 @@ export default function Home() {
             </div>
             <div onClick={() => nav('/habits')} className="hero-card violet clickable">
               <div className="stat-card-label">Today's Habits</div>
-              <div className="num-m num-28">{todayDone}/{totalHabits || 7}</div>
+              <div className="num-m num-28">{todayDone}/{totalHabits}</div>
               <div className="stat-card-sub"><Flame size={12}/> {maxStreak}-day streak</div>
               <div className="hero-orb" />
             </div>
@@ -251,11 +249,11 @@ export default function Home() {
 
           {/* Monthly Overview */}
           <div onClick={() => nav('/expenses')} className="hero-card green wealth-overview clickable">
-            <div className="stat-card-label">Monthly Overview</div>
+            <div className="stat-card-label">This month · IST</div>
             <div className="wealth-overview-top">
               <div>
-                <div className="num-l num-32">{formatINR(animatedIncome)}</div>
-                <div className="wealth-income-label">Total Income</div>
+                <div className="num-l num-32">{formatINR(income)}</div>
+                <div className="wealth-income-label">Income logged</div>
               </div>
               <div className="text-right">
                 <span style={{ fontSize: 13, fontWeight: 600, color: budgetPct > 80 ? '#FFB3B3' : '#A7F3D0' }}>{budgetPct}% used</span>
@@ -267,11 +265,11 @@ export default function Home() {
             <div className="wealth-legend">
               <div className="wealth-legend-item">
                 <div className="wealth-legend-dot" style={{ background: '#FCA5A5' }} />
-                <span className="wealth-legend-text">Spent {formatINR(animatedExpense)}</span>
+                <span className="wealth-legend-text">Spent {formatINR(expense)}</span>
               </div>
               <div className="wealth-legend-item">
                 <div className="wealth-legend-dot" style={{ background: '#FDE68A' }} />
-                <span className="wealth-legend-text">Saved {formatINR(savings)}</span>
+                <span className="wealth-legend-text">Net {formatINR(savings)}</span>
               </div>
             </div>
           </div>
