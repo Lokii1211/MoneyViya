@@ -5,15 +5,25 @@ set -euo pipefail
 test "${GITHUB_ACTIONS:-}" = true
 test "${RUNNER_ENVIRONMENT:-}" = github-hosted
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 image='system-images;android-35;google_apis;x86_64'
 sdkmanager --install 'emulator' 'platform-tools' "$image" >/dev/null
-echo no | avdmanager create avd -f -n viya_smoke -k "$image" --device pixel_6
+avdmanager create avd -f -n viya_smoke -k "$image" --device pixel_6 -p "$ANDROID_AVD_HOME/viya_smoke.avd" <<< "no"
+test -f "$ANDROID_AVD_HOME/viya_smoke.avd/config.ini"
+# Keep the emulator and command-line SDK aligned even when their default user directories differ.
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/viya_smoke.avd" > "$ANDROID_AVD_HOME/viya_smoke.ini"
+emulator -list-avds | grep -F viya_smoke
 sudo chgrp "$(id -gn)" /dev/kvm
 sudo chmod g+rw /dev/kvm
-emulator -avd viya_smoke -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -noaudio -camera-back none -camera-front none >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator -avd viya_smoke -no-window -no-boot-anim -no-snapshot -gpu swiftshader -no-audio -camera-back none -camera-front none >"$RUNNER_TEMP/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-timeout 180 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+sleep 4
+kill -0 "$pid" || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
 timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
 adb shell input keyevent 82
 adb install -r ../mobile-output/Viya-test.apk
