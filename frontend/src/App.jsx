@@ -10,6 +10,8 @@ import OfflineBanner from './components/OfflineBanner'
 import './index.css'
 
 // Core pages
+const Beta = lazy(() => import('./pages/AndroidBeta'))
+const DeletionInfo = lazy(() => import('./pages/DeletionInfo'))
 const Landing = lazy(() => import('./pages/Landing'))
 const Auth = lazy(() => import('./pages/Auth'))
 const Home = lazy(() => import('./pages/Home'))
@@ -134,6 +136,8 @@ function AppContent() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           <Route path="/auth" element={<AuthEntry />} />
+          <Route path="/android-beta" element={<Beta />} />
+          <Route path="/account-deletion" element={<DeletionInfo />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/help" element={<Help />} />

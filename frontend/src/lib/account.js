@@ -77,3 +77,12 @@ export function lastWeek(rows, now = new Date()) {
     spent: days.reduce((n,d)=>n+d.paise,0)/100,
   }
 }
+
+export function checkinWeek(week, confirmed) {
+  const dates = new Set(confirmed)
+  const days = week.days.map(d => ({
+    ...d, status: d.paise > 0 ? 'logged' : dates.has(d.date) ? 'no spend' : 'open',
+  }))
+  const completed = days.filter(d => d.status !== 'open').length
+  return { days, completed, today: days[6].status }
+}

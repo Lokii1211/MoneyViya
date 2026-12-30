@@ -1,0 +1,22 @@
+import { ledgerDate, validAmount, lastWeek } from './account'
+
+export function reviewWeeks(rows, now = new Date()) {
+  const current = lastWeek(rows, now)
+  const prior = lastWeek(rows, new Date(now.getTime()-7*86400000))
+  const matches = new Map()
+  for (const row of rows) {
+    if (row.type !== 'expense' || !validAmount(row.amount) || !Number.isFinite(Date.parse(row.created_at))) continue
+    const date = ledgerDate(row.created_at)
+    if (date < prior.days[0].date || date > current.days[6].date) continue
+    const category = String(row.category || '').trim().toLowerCase() || 'other'
+    const paise = Math.round(Number(row.amount)*100)
+    const key = category + ':' + paise
+    if (!matches.has(key)) matches.set(key,{category,paise,dates:new Set()})
+    matches.get(key).dates.add(date)
+  }
+  const repeats = [...matches.values()].filter(m=>m.dates.size>=3)
+    .map(m=>({category:m.category,amount:m.paise/100,days:m.dates.size}))
+    .sort((a,b)=>b.days-a.days || b.amount-a.amount)
+  const sum = week => week.days.reduce((total,d)=>total+d.paise,0)
+  return {current, prior, difference:current.active && prior.active ? (sum(current)-sum(prior))/100 : null, repeats}
+}

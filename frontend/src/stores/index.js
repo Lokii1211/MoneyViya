@@ -1,3 +1,4 @@
+import { cancelDaily } from '../lib/dailyReminder'
 import { totals } from '../lib/account'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -15,6 +16,7 @@ export const useUserStore = create(persist((set, get) => ({
     set({ phone: clean, token, user, isLoggedIn: true })
   },
   logout: () => {
+    cancelDaily().catch(()=>{})
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith('mv_') || k === 'viya-finance') localStorage.removeItem(k)
     }

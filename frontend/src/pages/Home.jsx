@@ -1,3 +1,4 @@
+import DailyCheck from '../components/DailyCheck'
 import { totals, ledgerDate, ledgerMonth, ledgerLabel, lastWeek } from '../lib/account'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -33,11 +34,20 @@ export default function Home() {
   const festival = getCurrentFestival()
 
   const [previous, setPrevious] = useState([])
+  const [day, setDay] = useState(()=>ledgerDate(new Date()))
+  useEffect(()=>{
+    const tick = () => setDay(ledgerDate(new Date()))
+    const clock = setInterval(tick,60000)
+    window.addEventListener('focus',tick)
+    return ()=>{clearInterval(clock); window.removeEventListener('focus',tick)}
+  },[])
   const week = lastWeek([...monthly, ...(previous || [])])
 
   useEffect(() => {
     let active = true
     if (phone) {
+      setLoading(true)
+      setFailed(false)
       const now = new Date()
       Promise.all([
         api.getUser(phone), api.getHabits(phone), api.getCheckins(phone),
@@ -56,7 +66,7 @@ export default function Home() {
       }).catch(() => { if (active) { setFailed(true); setLoading(false) } })
     }
     return () => { active = false }
-  }, [phone])
+  }, [phone,day])
 
   const { income, expense, todaySpent, net: savings } = totals(monthly)
   const budget = data?.daily_budget || 1000
@@ -161,22 +171,7 @@ export default function Home() {
             </div>
           </div>
 
-          <section className="card" style={{marginBottom:16}} aria-label="Last seven days of logged expenses">
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
-              <div>
-                <strong>{previous && week.active ? formatINR(week.spent) + ' spent in 7 days' : 'Log a purchase'}</strong>
-                <div className="body-s text-secondary">{!previous ? 'Weekly history unavailable' : week.active ? 'Expenses logged on ' + week.active + ' of the last 7 days' : 'Enter an amount or scan a receipt'}</div>
-              </div>
-              <button className="btn-primary" style={{padding:'9px 16px'}} onClick={() => nav('/expenses?add=1')}>Add</button>
-            </div>
-            {previous && week.active > 0 && <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:6,marginTop:14}}>
-              {week.days.map(day => <div key={day.date} title={ledgerLabel(day.date)+' · '+formatINR(day.paise/100)}
-                aria-label={ledgerLabel(day.date)+' · '+formatINR(day.paise/100)} style={{textAlign:'center',fontSize:12}}>
-                <div style={{height:6,borderRadius:6,marginBottom:4,background:day.paise ? 'var(--primary)' : 'var(--border)'}}/>
-                {Number(day.date.slice(-2))}
-              </div>)}
-            </div>}
-          </section>
+          <DailyCheck week={week} available={previous !== null} recent={data?.recent_transactions || []}/>
 
           {/* Festival banner */}
           {festival && (

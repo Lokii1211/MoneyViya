@@ -477,12 +477,12 @@ export default function Profile() {
 
           {/* Connected Accounts */}
           <div style={{ marginBottom: 16 }}>
-            <div className="section-label" style={{ marginBottom: 10 }}>CONNECTED ACCOUNTS</div>
-            <button className="settings-item" onClick={() => nav('/bank-connect')}>
+            <div className="section-label" style={{ marginBottom: 10 }}>MONEY TOOLS</div>
+            <button className="settings-item" onClick={() => nav('/expenses')}>
               <div className="si-icon"><Smartphone size={18} /></div>
               <div className="si-info">
-                <div className="si-label">Bank & SMS Tracking</div>
-                <div className="si-sub">{connectedBanksCount > 0 ? `${connectedBanksCount} banks connected` : 'Connect to auto-track expenses'}</div>
+                <div className="si-label">Money</div>
+                <div className="si-sub">Review purchases and export a month</div>
               </div>
               <ChevronRight size={16} className="si-arrow" />
             </button>
@@ -494,14 +494,7 @@ export default function Profile() {
               </div>
               <ChevronRight size={16} className="si-arrow" />
             </button>
-            <button className="settings-item" onClick={() => nav('/email')}>
-              <div className="si-icon"><Mail size={18} /></div>
-              <div className="si-info">
-                <div className="si-label">Email Intelligence</div>
-                <div className="si-sub">Auto-detect bills, meetings, deliveries</div>
-              </div>
-              <ChevronRight size={16} className="si-arrow" />
-            </button>
+
           </div>
 
           {/* Settings */}
@@ -513,7 +506,7 @@ export default function Profile() {
             </button>
             <button className="settings-item" onClick={() => nav('/notifications')}>
               <div className="si-icon"><Bell size={18}/></div>
-              <div className="si-info"><div className="si-label">Notifications</div><div className="si-sub">Push alerts & updates</div></div>
+              <div className="si-info"><div className="si-label">Notifications</div><div className="si-sub">Your in-app updates</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/reminders')}>
@@ -543,24 +536,7 @@ export default function Profile() {
             </button>
           </div>
 
-          {/* Referral Card */}
-          <div className="referral-card">
-            <div className="referral-title">🎁 Invite Friends, Earn Rewards</div>
-            <div className="referral-subtitle">Share your code — when friends join, you both level up!</div>
-            <div className="referral-row">
-              <div className="referral-code">
-                VIYA{phone?.slice(-4) || '0000'}
-              </div>
-              <button className="referral-share-btn" onClick={() => {
-                const code = `VIYA${phone?.slice(-4) || '0000'}`
-                const text = `Hey! I use Viya — an AI friend that helps me save money & build habits. 🔥\n\nUse my code ${code} when you sign up!\n\nhttps://heyviya.vercel.app/auth?ref=${code}`
-                if (navigator.share) navigator.share({ title: 'Join Viya!', text })
-                else { navigator.clipboard.writeText(text); alert('Referral link copied! 📋') }
-              }}>
-                Share 🔗
-              </button>
-            </div>
-          </div>
+          <button className="btn-secondary" onClick={()=>nav('/referral')}>Share the free Viya demo</button>
 
           {/* Language & Family */}
           <div className="section-head" style={{marginTop:16}}><h3>More Settings</h3></div>

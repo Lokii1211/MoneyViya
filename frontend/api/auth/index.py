@@ -181,16 +181,30 @@ class handler(BaseHTTPRequestHandler):
             payload = {}
 
         action = payload.get("action")
-        if action in ("data", "change_password", "verify_session", "plan_vote", "delete_account"):
+        if action in ("data", "change_password", "verify_session", "plan_vote", "delete_account", "routine"):
             phone = authenticated_phone(self.headers)
             if not phone:
                 return self._respond(401, {"ok": False, "error": "Please sign in again."})
-            if action == "plan_vote":
-                choice = payload.get("choice")
-                if choice not in ("plus_149", "lower_price", "free"):
+            if action in ("routine", "plan_vote"):
+                task = "plan" if action == "plan_vote" else payload.get("task")
+                value = payload.get("choice" if task == "plan" else "value")
+                if task not in ("read", "no_spend", "undo", "plan", "join", "leave"):
                     raise ValueError()
-                print("VIYA_PLAN_VOTE", choice)
-                return self._respond(200, {"ok": True})
+                if task == "plan" and value not in ("plus_149", "lower_price", "free"):
+                    raise ValueError()
+                if task == "join":
+                    if (payload.get("consent") is not True or not isinstance(value, str) or
+                            not 5 <= len(value) <= 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",value)):
+                        raise ValueError()
+                if task in ("no_spend", "undo") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}",value or ""):
+                    raise ValueError()
+                req = urllib.request.Request(SUPABASE_URL + "/rest/v1/rpc/viya_routine",
+                    data=json.dumps({"p_phone":phone,"p_action":task,"p_value":value}).encode(), method="POST",
+                    headers={"apikey":SUPABASE_KEY,"x-viya-server":os.environ["VIYA_SERVER_TOKEN"],
+                             "Content-Type":"application/json"})
+                with urllib.request.urlopen(req,timeout=10) as res:
+                    state = json.loads(res.read())
+                return self._respond(200, {"ok":True, "state":state})
             if action == "delete_account":
                 user = _sb_fetch_user(phone)
                 if not user or not matches(user, phone, payload.get("currentPassword")):

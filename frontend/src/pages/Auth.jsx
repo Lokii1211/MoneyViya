@@ -21,6 +21,8 @@ export default function Auth() {
   const [showPass2, setShowPass2] = useState(false)
   const { login } = useApp()
   const nav = useNavigate()
+  const next = new URLSearchParams(location.search).get('next')
+  const destination = next==='beta' ? '/android-beta' : next==='delete' ? '/delete-account' : ''
 
   const otpAvailable = import.meta.env.VITE_WHATSAPP_SIGNIN === 'true'
   const WA_NUMBER = '917305021304' // Your WhatsApp Business number
@@ -48,6 +50,7 @@ export default function Auth() {
         const user = d.user
         if (!d.token || !user) throw new Error()
         login(phone, d.token, user)
+        if (destination) return nav(destination,{replace:true})
         if (!user?.onboarding_complete && !user?.persona) {
           nav('/onboarding')
         } else {
@@ -65,6 +68,7 @@ export default function Auth() {
       const d = await api.login(phone, pass)
       if (d.success) {
         login(phone, d.token, d.user)
+        if (destination) return nav(destination,{replace:true})
         if (!d.user?.onboarding_complete && !d.user?.persona) {
           nav('/onboarding')
         } else {
@@ -86,6 +90,7 @@ export default function Auth() {
       const d = await api.register(phone, pass, name || 'User')
       if (d.success) {
         login(phone, d.token, d.user)
+        if (destination) return nav(destination,{replace:true})
         nav('/onboarding')
       }
       else setErr(d.message)

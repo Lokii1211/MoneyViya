@@ -2,6 +2,8 @@
 
 **How much is left for today?** [Try a ₹500 sample day](https://heyviya.vercel.app/?utm_source=github&utm_medium=readme#demo) or [calculate a daily limit until payday](https://heyviya.vercel.app/daily-budget-calculator.html?utm_source=github&utm_medium=readme). Both work without an account.
 
+[Join the Android tester list](https://heyviya.vercel.app/android-beta?utm_source=github&utm_medium=readme) · [Account deletion](https://heyviya.vercel.app/account-deletion)
+
 ## How to start
 
 1. [Create a free account](https://heyviya.vercel.app/auth?mode=register) to keep a ledger. No bank connection is required.

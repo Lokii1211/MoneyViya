@@ -35,6 +35,7 @@ async function signIn(action, phone, password, name) {
 export const api = {
   login: (phone, password) => signIn('login', phone, password),
   register: (phone, password, name) => signIn('register', phone, password, name),
+  routine: (task='read',value,consent=false) => call({action:'routine',task,value,consent}).then(r=>r.state),
   vote: choice => call({action:'plan_vote',choice}),
   verifySession: () => call({ action: 'verify_session' }),
   async changePassword(phone, currentPassword, newPassword) {

@@ -1,7 +1,7 @@
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate, ledgerMonth, ledgerLabel } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { formatINR, getCategoryIcon } from '../lib/utils'
@@ -37,6 +37,7 @@ function txnName(t) {
 export default function Expenses() {
   const { phone, user } = useApp()
   const nav = useNavigate()
+  const repeat = useLocation().state?.repeat
   const toast = useToast()
   const [txns, setTxns] = useState([])
   const [loading, setLoading] = useState(true)
@@ -58,8 +59,8 @@ export default function Expenses() {
   }
   const [showOCR, setShowOCR] = useState(false)
   const [type, setType] = useState('expense')
-  const [amount, setAmount] = useState('')
-  const [category, setCategory] = useState('🍔 Food')
+  const [amount, setAmount] = useState(() => validAmount(repeat?.amount) ? String(repeat.amount) : '')
+  const [category, setCategory] = useState(() => CATEGORIES.find(c => c===repeat?.category || c.endsWith(' '+repeat?.category)) || (repeat ? '💳 Other' : '🍔 Food'))
   const [note, setNote] = useState('')
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrResult, setOcrResult] = useState(null)
@@ -110,6 +111,7 @@ export default function Expenses() {
     const ok = await saveEntry(type, amount, category, note)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     setAmount(''); setNote(''); setShowAdd(false)
+    nav('/expenses', {replace:true, state:null})
     toast.show(type === 'expense' ? 'Expense added!' : 'Income recorded!', 'success'); await load()
     } finally { lock.current = false; setSaving(false) }
   }

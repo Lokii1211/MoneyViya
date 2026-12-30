@@ -6,3 +6,6 @@ Viya is an expense tracker for India. Try a sample day without signing up. Users
 - [Questions](https://heyviya.vercel.app/#questions)
 - [Privacy](https://heyviya.vercel.app/privacy)
 - [Terms](https://heyviya.vercel.app/terms)
+
+- [Android tester list](https://heyviya.vercel.app/android-beta) — opt in for testing. Play Store release pending.
+- [Account deletion](https://heyviya.vercel.app/account-deletion)

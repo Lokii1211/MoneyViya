@@ -38,7 +38,7 @@ export default function Privacy() {
     },
     {
       id: 'export', icon: <Download size={20}/>, title: 'Data Export',
-      content: "Open Money and choose Export CSV to download transactions from this month. The file will remain on your device until you delete it.",
+      content: "Open Money and choose Export CSV to download transactions from a selected month. The file will remain on your device until you delete it.",
     },
   ]
 
@@ -76,7 +76,9 @@ export default function Privacy() {
       </div>
 
       <div style={{textAlign:'center', marginTop:24, fontSize:12, color:'var(--text3)', lineHeight:1.6}}>
-        <p>Optional pricing votes write only the selected option to the application log.</p>
+        <p>Your latest pricing vote is linked to your account. We store the email you provide for Android testing with your consent. It is used only to arrange the Google Play test invitation. Remove it under Android testing or delete your account.</p>
+        <p style={{marginBlock:14}}>Optional check-ins record a date. Android reminders are scheduled on this device. Optional health logs, purchases, bills, goals and chats remain linked to your account until removed. Sign out to clear the local session. For questions, visit <a href="/help">Help</a>.</p>
+        <a href="/account-deletion">Delete your account and data</a>
         <p>Last updated: December 2026</p>
       </div>
     </div>

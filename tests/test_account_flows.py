@@ -92,6 +92,21 @@ class AccountTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _account.execute(PHONE,body,"https://example.invalid","dummy")
 
+    def test_routine_requires_consent_and_uses_session_identity(self):
+        token = _session._generate_token(PHONE, "fixture-epoch")
+        body = dict(action="routine",task="join",value="fixture@example.invalid",phone="0000000561")
+        self.assertEqual(self.call(body)[0],401)
+        self.assertEqual(self.call(body,token)[0],400)
+        self.assertEqual(self.call(dict(body,consent=True,value="bad"),token)[0],400)
+        def fake(req,timeout):
+            self.assertEqual(json.loads(req.data)["p_phone"],PHONE)
+            return io.BytesIO(b'{"joined":true}')
+        with patch.dict(auth.os.environ,{"VIYA_SERVER_TOKEN":"fixture"}), patch.object(auth.urllib.request,"urlopen",side_effect=fake):
+            code, data = self.call(dict(body,consent=True),token)
+            self.assertEqual(code,200)
+            self.assertTrue(data['state']['joined'])
+            self.assertNotIn(body['value'],json.dumps(data))
+
     def test_invalid_records(self):
         for req in [dict(op="PATCH",table="users",data={"plan":"professional"}),
                     dict(op="DELETE",table="transactions"),

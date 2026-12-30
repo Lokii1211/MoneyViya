@@ -50,10 +50,6 @@ export default function Settings() {
   const { theme, setTheme, logout } = useApp()
   const nav = useNavigate()
   const toast = useToast()
-  const [pushNotifs, setPushNotifs] = useState(true)
-  const [whatsappNotifs, setWhatsappNotifs] = useState(true)
-  const [smsAccess, setSmsAccess] = useState(false)
-  const [haptics, setHaptics] = useState(true)
   const [darkMode, setDarkMode] = useState(theme === 'dark')
 
   const toggleDark = (val) => {
@@ -75,7 +71,7 @@ export default function Settings() {
 
         {/* Premium & Growth */}
         <div className="card" style={{ padding: '4px 16px', marginBottom: 16 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)', padding: '12px 0 4px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Plan & Rewards</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)', padding: '12px 0 4px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Plans and sharing</div>
           <SettingsLink label="Plans and pricing" desc="See what’s free and vote on Viya Plus" icon={Crown} onClick={() => nav('/premium')} />
           <SettingsLink label="Invite Friends" desc="Share the free Viya demo" icon={Gift} onClick={() => nav('/referral')} />
         </div>
@@ -83,17 +79,8 @@ export default function Settings() {
         {/* Notifications */}
         <div className="card" style={{ padding: '4px 16px', marginBottom: 16 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)', padding: '12px 0 4px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Notifications</div>
-          <SettingsLink label="Notification Preferences" desc="Channels, categories, quiet hours" icon={BellRing} onClick={() => nav('/notification-settings')} />
-          <SettingsToggle label="Push Notifications" desc="Bill reminders, habit nudges" value={pushNotifs} onChange={setPushNotifs} icon={Bell} />
-          <SettingsToggle label="WhatsApp Alerts" desc="Daily briefs, proactive messages" value={whatsappNotifs} onChange={setWhatsappNotifs} icon={MessageCircle} />
-          <SettingsToggle label="Sound & Haptics" desc="Vibration on interactions" value={haptics} onChange={setHaptics} icon={Volume2} />
-        </div>
-
-        {/* Permissions */}
-        <div className="card" style={{ padding: '4px 16px', marginBottom: 16 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-tertiary)', padding: '12px 0 4px', textTransform: 'uppercase', letterSpacing: 0.5 }}>Permissions</div>
-          <SettingsToggle label="SMS Access" desc="Auto-detect bank transactions" value={smsAccess} onChange={setSmsAccess} icon={Smartphone} />
-          <SettingsLink label="Email Access" desc="Connected via Gmail" icon={Mail} onClick={() => nav('/email')} />
+          <SettingsLink label="Daily check-in" desc="Optional Android reminder" icon={BellRing} onClick={() => nav('/notification-settings')} />
+          <SettingsLink label="Android testing" desc="Join or leave the tester list" icon={Smartphone} onClick={() => nav('/android-beta')} />
         </div>
 
         {/* Appearance */}
@@ -117,7 +104,7 @@ export default function Settings() {
         </div>
 
         <div style={{ textAlign: 'center', padding: '24px 0', fontSize: 12, color: 'var(--text-tertiary)' }}>
-          Viya V3.5.0 · Made with ❤️ in India
+          Viya 5.3.0 · Made with ❤️ in India
         </div>
       </div>
     </PageTransition>

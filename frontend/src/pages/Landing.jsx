@@ -38,7 +38,7 @@ export default function Landing() {
           <p>Tell Viya what you spent in English, Hindi or Tanglish. See what’s left in your daily budget and how much you’ve spent this month.</p>
           <Link className="viya-start" to="/auth?mode=register">Start tracking free <ArrowRight size={20}/></Link>
           <small>No bank connection or card needed.</small>
-          <p style={{marginTop:16,fontSize:15}}><a style={{textDecoration:"underline",fontWeight:600}} href="/daily-budget-calculator.html">Calculate your daily budget without signing up →</a></p>
+          <p style={{marginTop:16,fontSize:15}}><a style={{textDecoration:"underline",fontWeight:600}} href="/daily-budget-calculator.html">Free daily budget calculator →</a></p>
         </div>
         <div className="viya-try" id="demo">
           <div className="viya-sheet">
@@ -68,6 +68,11 @@ export default function Landing() {
         <h2>From the first chai to the last bill</h2>
         <div>{features.map(([Icon,title,copy]) => <article key={title}><Icon size={23}/><h3>{title}</h3><p>{copy}</p></article>)}</div>
       </section>
+      <section style={{padding:'28px 22px',borderRadius:24,background:'#d8f1df',marginBottom:40}}>
+        <h2>Want to try Viya on Android?</h2>
+        <p style={{margin:'10px 0'}}>Track a purchase or mark a no-spend day. Get an invitation when testing opens.</p>
+        <Link style={{fontWeight:700,textDecoration:'underline'}} to="/android-beta">Join the tester list →</Link>
+      </section>
       <section id="questions">
         <h2>Before you start</h2>
         <div>
@@ -78,6 +83,6 @@ export default function Landing() {
         </div>
       </section>
     </main>
-    <footer><strong>Viya</strong><Link to="/help">Help</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></footer>
+    <footer><strong>Viya</strong><Link to="/help">Help</Link><Link to="/privacy">Privacy</Link><Link to="/account-deletion">Delete account</Link><Link to="/terms">Terms</Link></footer>
   </div>
 }

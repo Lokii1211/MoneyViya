@@ -48,7 +48,7 @@
 .welcome details{padding:15px 0;border-bottom:1px solid #dce6dd}
 .welcome summary{cursor:pointer;font-weight:600}
 .welcome details p{margin-top:10px}
-.welcome footer{font-size:14px;gap:22px}
+.welcome footer{font-size:14px;gap:18px;flex-wrap:wrap}
 .welcome footer strong{margin-right:auto}
 @media(max-width:800px){
 .welcome header{height:68px}.welcome nav a:not(.viya-login){display:none}

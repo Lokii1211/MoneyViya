@@ -11,6 +11,8 @@ User-agent: *
 Disallow: /
 Allow: /$
 Allow: /daily-budget-calculator.html
+Allow: /android-beta
+Allow: /account-deletion
 Allow: /privacy
 Allow: /terms
 Allow: /help
