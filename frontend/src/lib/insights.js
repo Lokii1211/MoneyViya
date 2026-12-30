@@ -8,7 +8,7 @@ export function reviewWeeks(rows, now = new Date()) {
     if (row.type !== 'expense' || !validAmount(row.amount) || !Number.isFinite(Date.parse(row.created_at))) continue
     const date = ledgerDate(row.created_at)
     if (date < prior.days[0].date || date > current.days[6].date) continue
-    const category = String(row.category || '').trim().toLowerCase() || 'other'
+    const category = String(row.category || '').trim().replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '').trim().toLowerCase() || 'other'
     const paise = Math.round(Number(row.amount)*100)
     const key = category + ':' + paise
     if (!matches.has(key)) matches.set(key,{category,paise,dates:new Set()})

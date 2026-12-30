@@ -25,7 +25,7 @@ it('needs three separate India dates with matching amount and category to show a
   const rows=[expense('2026-12-25T19:30:00Z'),expense('2026-12-26T04:00:00Z'),expense('2026-12-31T14:30:00Z'),
     expense('2026-12-28T14:30:00Z','10.11'),expense('2026-12-29T14:30:00Z','10.10','Food')]
   expect(reviewWeeks(rows,now).repeats).toEqual([])
-  expect(reviewWeeks([...rows,expense(now.toISOString(),10.1,' TEA ')],now).repeats).toEqual([{category:'tea',amount:10.1,days:3}])
+  expect(reviewWeeks([...rows,expense(now.toISOString(),10.1,' ☕️ TEA ')],now).repeats).toEqual([{category:'tea',amount:10.1,days:3}])
 })
 it('uses one device reminder with valid wall time and no amounts',()=>{
   for(const time of ['24:00','12:60','-1:00','5:00',''])expect(()=>reminderSpec(time)).toThrow()

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Launch the fresh debug APK in an ephemeral GitHub-hosted runner. No user data.
+set -euo pipefail
+: "${ANDROID_HOME:?Android SDK required}"
+test "${GITHUB_ACTIONS:-}" = true
+test "${RUNNER_ENVIRONMENT:-}" = github-hosted
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+image='system-images;android-35;google_apis;x86_64'
+sdkmanager --install 'emulator' 'platform-tools' "$image" >/dev/null
+echo no | avdmanager create avd -f -n viya_smoke -k "$image" --device pixel_6
+sudo chgrp "$(id -gn)" /dev/kvm
+sudo chmod g+rw /dev/kvm
+emulator -avd viya_smoke -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -noaudio -camera-back none -camera-front none >"$RUNNER_TEMP/emulator.log" 2>&1 &
+pid=$!
+trap 'kill "$pid" 2>/dev/null || true' EXIT
+timeout 180 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
+timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+adb shell input keyevent 82
+adb install -r ../mobile-output/Viya-test.apk
+adb shell am start -W -n com.viyanexus.viya/.MainActivity
+for attempt in {1..12}; do
+  sleep 2
+  adb shell uiautomator dump /sdcard/viya.xml >/dev/null || continue
+  adb exec-out cat /sdcard/viya.xml > "$RUNNER_TEMP/ui.xml"
+  if grep -q 'com.viyanexus.viya' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
+    echo 'Android 15 emulator launched the bundled Viya landing screen.'
+    exit 0
+  fi
+done
+adb logcat -b crash -d | tail -50
+head -c 1500 "$RUNNER_TEMP/ui.xml" || true
+exit 1

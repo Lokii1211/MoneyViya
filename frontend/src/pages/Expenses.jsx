@@ -60,7 +60,12 @@ export default function Expenses() {
   const [showOCR, setShowOCR] = useState(false)
   const [type, setType] = useState('expense')
   const [amount, setAmount] = useState(() => validAmount(repeat?.amount) ? String(repeat.amount) : '')
-  const [category, setCategory] = useState(() => CATEGORIES.find(c => c===repeat?.category || c.endsWith(' '+repeat?.category)) || (repeat ? '💳 Other' : '🍔 Food'))
+  const [category, setCategory] = useState(() => {
+    if (!repeat) return '🍔 Food'
+    const raw = String(repeat.category || '').trim()
+    return CATEGORIES.find(c=>c===raw || c.toLowerCase().endsWith(' '+raw.toLowerCase())) ||
+      (Object.hasOwn(CAT_MAP,raw) ? CAT_MAP[raw] : '💳 Other')
+  })
   const [note, setNote] = useState('')
   const [ocrLoading, setOcrLoading] = useState(false)
   const [ocrResult, setOcrResult] = useState(null)

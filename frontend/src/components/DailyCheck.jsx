@@ -33,7 +33,7 @@ export default function DailyCheck({week, available, recent}) {
   return <section className="card" aria-label="Weekly spending and daily check-ins" style={{marginBottom:16}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
       <div><div className="body-s text-secondary">Last 7 days · IST</div>
-        <strong style={{fontSize:20}}>{available ? formatINR(week.spent)+' spent' : 'Log a purchase'}</strong>
+        <strong style={{fontSize:20}}>{available ? (week.active || completed ? formatINR(week.spent)+' recorded' : 'Start your week') : 'Log a purchase'}</strong>
       </div>
       <button className="btn-primary" onClick={()=>nav('/expenses?add=1')}><Plus size={16}/> Add</button>
     </div>
