@@ -1,3 +1,4 @@
+import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -38,7 +39,18 @@ export default function Expenses() {
   const toast = useToast()
   const [txns, setTxns] = useState([])
   const [loading, setLoading] = useState(true)
-  const [showAdd, setShowAdd] = useState(false)
+  const [showAdd, setShowAdd] = useState(() => new URLSearchParams(location.search).has('add'))
+  const [failed, setFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const lock = useRef(false)
+  const exportCSV = () => {
+    const file = new Blob(['\uFEFF', ledgerCSV(txns)], {type: 'text/csv;charset=utf-8'})
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = 'Viya-' + ledgerDate(new Date()).slice(0, 7) + '.csv'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
   const [showOCR, setShowOCR] = useState(false)
   const [type, setType] = useState('expense')
   const [amount, setAmount] = useState('')
@@ -54,7 +66,12 @@ export default function Expenses() {
 
   const load = async () => {
     setLoading(true)
-    const t = await api.getTransactions(phone); setTxns(t || [])
+    setFailed(false)
+    let t
+    try { t = await api.monthTransactions(phone) }
+    catch { setFailed(true); setLoading(false); return }
+    setTxns(t)
+    setSubscriptions([])
     if (t && t.length > 10) {
       const cats = {}
       ;(t || []).filter(x => x.type === 'expense').forEach(x => {
@@ -69,11 +86,15 @@ export default function Expenses() {
   useEffect(() => { if (phone) load() }, [phone])
 
   const submit = async () => {
-    if (!amount || Number(amount) <= 0) return
-    const ok = type === 'expense' ? await api.addExpense(phone, Number(amount), category, note) : await api.addIncome(phone, Number(amount), category || 'Salary')
+    if (lock.current || !validAmount(amount)) return
+    lock.current = true
+    setSaving(true)
+    try {
+    const ok = type === 'expense' ? await api.addExpense(phone, Number(amount), category, note) : await api.addIncome(phone, Number(amount), category, note)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     setAmount(''); setNote(''); setShowAdd(false)
-    toast.show(type === 'expense' ? 'Expense added!' : 'Income recorded!', 'success'); load()
+    toast.show(type === 'expense' ? 'Expense added!' : 'Income recorded!', 'success'); await load()
+    } finally { lock.current = false; setSaving(false) }
   }
 
   const handleImageUpload = async (e) => {
@@ -82,7 +103,7 @@ export default function Expenses() {
     try {
       const reader = new FileReader()
       const base64 = await new Promise((res, rej) => { reader.readAsDataURL(file); reader.onload = () => res(reader.result.split(',')[1]); reader.onerror = rej })
-      const resp = await fetch(`/api/chat?action=ocr_bill`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: base64, phone }) })
+      const resp = await fetch(`/api/chat?action=ocr_bill`, { method: 'POST', headers: sessionHeaders(), body: JSON.stringify({ image: base64, phone }) })
       const parsed = await resp.json()
       if (parsed.error) { toast.show('Could not read bill. Try clearer image.', 'warning'); setShowOCR(false) }
       else if (parsed.amount) { setOcrResult({ amount: parsed.amount, type: parsed.type || 'expense', category: CAT_MAP[parsed.category] || '💳 Other', description: parsed.description || parsed.merchant || '', merchant: parsed.merchant || '' }) }
@@ -92,14 +113,20 @@ export default function Expenses() {
   }
 
   const confirmOCR = async () => {
+    if (lock.current) return
+    lock.current = true
+    setSaving(true)
+    try {
     if (!ocrResult) return
     const ok = ocrResult.type === 'income' ? await api.addIncome(phone, ocrResult.amount, ocrResult.category, ocrResult.description) : await api.addExpense(phone, ocrResult.amount, ocrResult.category, ocrResult.description)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     toast.show(`₹${ocrResult.amount} added from bill!`, 'success')
     setOcrResult(null); setShowOCR(false); load()
+    } finally { lock.current = false; setSaving(false) }
   }
 
   const removeTxn = async (id) => {
+    if (!window.confirm('Delete this transaction? This cannot be undone.')) return
     const ok = await api.deleteTransaction(id)
     if (!ok) { toast.show('Could not delete — check your connection and try again', 'error'); return }
     toast.show('Deleted', 'info'); load()
@@ -126,28 +153,31 @@ export default function Expenses() {
 
   const handleSMSParse = () => { const r = parseBankSMS(smsText); r ? setSmsResult(r) : toast.show('Could not parse. Try a bank debit SMS.', 'error') }
   const confirmSMS = async () => {
+    if (lock.current) return
+    lock.current = true
+    setSaving(true)
+    try {
     if (!smsResult) return
     const ok = smsResult.isIncome ? await api.addIncome(phone, smsResult.amount, '🏦 Bank Transfer') : await api.addExpense(phone, smsResult.amount, smsResult.category, smsResult.merchant)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     toast.show(`₹${smsResult.amount} auto-detected from SMS!`, 'success')
     setSmsResult(null); setShowSMS(false); setSmsText(''); load()
+    } finally { lock.current = false; setSaving(false) }
   }
 
-  const totalExp = txns.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-  const totalInc = txns.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
+  const { expense: totalExp, income: totalInc, todaySpent: todayExp } = totals(txns)
   const dailyBudget = Number(user?.daily_budget) || 1000
-  const todayExp = txns.filter(t => t.type === 'expense' && new Date(t.created_at).toLocaleDateString() === new Date().toLocaleDateString()).reduce((s, t) => s + Number(t.amount), 0)
-  const moneyLeft = dailyBudget - todayExp
-  const animatedMoneyLeft = useCountUp(Math.abs(moneyLeft), 800)
-  const animatedIncome = useCountUp(totalInc, 700)
-  const animatedExpense = useCountUp(totalExp, 700)
+  const moneyLeft = Math.round((dailyBudget - todayExp) * 100) / 100
+  const animatedMoneyLeft = moneyLeft.toLocaleString('en-IN')
+  const animatedExpense = totalExp.toLocaleString('en-IN')
+  const animatedIncome = totalInc.toLocaleString('en-IN')
 
   const formatDate = (d) => {
     const dt = new Date(d), today = new Date()
-    if (dt.toDateString() === today.toDateString()) return 'Today'
+    if (ledgerDate(dt) === ledgerDate(today)) return 'Today'
     const y = new Date(today); y.setDate(y.getDate() - 1)
-    if (dt.toDateString() === y.toDateString()) return 'Yesterday'
-    return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+    if (ledgerDate(dt) === ledgerDate(y)) return 'Yesterday'
+    return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
   }
 
   return (
@@ -166,7 +196,7 @@ export default function Expenses() {
         </div>
       </div>
 
-      {loading && !txns.length ? (
+      {failed ? <div role="alert" className="card">Couldn’t load this month. <button className="btn-secondary" onClick={load}>Retry</button></div> : loading && !txns.length ? (
         <div>
           <div className="skeleton mb-16" style={{ height: 120, borderRadius: 18 }} />
           <div className="stat-grid">
@@ -177,6 +207,10 @@ export default function Expenses() {
         </div>
       ) : (
         <>
+          <div className="flex items-center" style={{justifyContent:'space-between', marginBottom:12}}>
+            <strong>This month · IST</strong>
+            <button className="btn-secondary btn-sm" disabled={!txns.length} onClick={exportCSV}>Export CSV</button>
+          </div>
           <div className="money-left-card">
             <div className="section-label">MONEY LEFT TODAY</div>
             <div className="stat-value num-42" style={{ color: moneyLeft >= 0 ? 'var(--primary)' : 'var(--expense)' }}>₹{animatedMoneyLeft}</div>
@@ -198,7 +232,7 @@ export default function Expenses() {
           <div className="home-section">
             <div className="section-label mb-2">⚡ QUICK ADD EXPENSE</div>
             <div className="pill-bar">
-              {QUICK_AMOUNTS.map(a => <button key={a} className="pill-btn" onClick={() => { setAmount(String(a)); setShowAdd(true) }}>₹{a}</button>)}
+              {QUICK_AMOUNTS.map(a => <button key={a} className="pill-btn" onClick={() => { setType('expense'); setCategory(CATEGORIES[0]); setAmount(String(a)); setShowAdd(true) }}>₹{a}</button>)}
             </div>
           </div>
 
@@ -277,8 +311,8 @@ export default function Expenses() {
           {showAdd && (
             <div className="entry-form mb-20">
               <div className="type-tabs">
-                <button className={`type-tab${type === 'expense' ? ' active expense' : ''}`} onClick={() => setType('expense')}><TrendingDown size={16} /> Expense</button>
-                <button className={`type-tab${type === 'income' ? ' active income' : ''}`} onClick={() => setType('income')}><TrendingUp size={16} /> Income</button>
+                <button className={`type-tab${type === 'expense' ? ' active expense' : ''}`} onClick={() => { setType('expense'); setCategory(CATEGORIES[0]) }}><TrendingDown size={16} /> Expense</button>
+                <button className={`type-tab${type === 'income' ? ' active income' : ''}`} onClick={() => { setType('income'); setCategory(INCOME_CATS[0]) }}><TrendingUp size={16} /> Income</button>
               </div>
               <div className="form-group"><label>Amount (₹)</label>
                 <input className="form-input big-input" type="number" placeholder="0" value={amount} onChange={e => setAmount(e.target.value)} autoFocus />
@@ -300,7 +334,7 @@ export default function Expenses() {
               </div>
               <div className="form-actions">
                 <button className="btn-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
-                <button className="btn-primary" style={{ flex: 2 }} onClick={submit} disabled={!amount || Number(amount) <= 0}>
+                <button className="btn-primary" style={{ flex: 2 }} onClick={submit} disabled={saving || !validAmount(amount)}>
                   <Check size={16} /> {type === 'expense' ? 'Add Expense' : 'Add Income'}
                 </button>
               </div>
@@ -310,7 +344,7 @@ export default function Expenses() {
           {txns.length === 0 ? (
             <div className="empty-state-card">
               <div className="empty-emoji">💰</div>
-              <h3>No transactions yet</h3>
+              <h3>No entries this month</h3>
               <p>Tap + to add your first entry!</p>
             </div>
           ) : txns.map(t => (
@@ -322,7 +356,7 @@ export default function Expenses() {
               </div>
               <div className="flex items-center gap-2">
                 <div className={`txn-amount ${t.type}`}>{t.type === 'income' ? '+' : '-'}₹{Number(t.amount)}</div>
-                <button className="btn-ghost delete-ghost" onClick={() => removeTxn(t.id)}><Trash2 size={14} /></button>
+                <button aria-label="Delete transaction" className="btn-ghost delete-ghost" onClick={() => removeTxn(t.id)}><Trash2 size={14} /></button>
               </div>
             </div>
           ))}

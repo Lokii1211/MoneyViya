@@ -12,7 +12,7 @@ export default function Auth() {
   const [pass, setPass] = useState('')
   const [pass2, setPass2] = useState('')
   const [name, setName] = useState('')
-  const [tab, setTab] = useState('login')
+  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('mode') === 'register' ? 'register' : 'login')
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
@@ -21,6 +21,7 @@ export default function Auth() {
   const { login } = useApp()
   const nav = useNavigate()
 
+  const otpAvailable = import.meta.env.VITE_WHATSAPP_SIGNIN === 'true'
   const WA_NUMBER = '917305021304' // Your WhatsApp Business number
   const WA_LINK = `https://wa.me/${WA_NUMBER}?text=Hi`
 
@@ -29,7 +30,7 @@ export default function Auth() {
     e?.preventDefault(); setErr(''); setLoading(true)
     if (phone.length < 10) { setErr('Enter valid 10-digit number'); setLoading(false); return }
     try {
-      const r = await fetch(`/api/whatsapp?action=send_otp&phone=${phone}`)
+      const r = await fetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'send_otp',phone,otp})})
       const d = await r.json()
       if (d.success) { setStep('otp'); setInfo('OTP sent to your WhatsApp! 📱') }
       else setErr(d.message || 'Failed to send OTP')
@@ -40,13 +41,12 @@ export default function Auth() {
   async function verifyOTP(e) {
     e.preventDefault(); setErr(''); setLoading(true)
     try {
-      const r = await fetch(`/api/whatsapp?action=verify_otp&phone=${phone}&otp=${otp}`)
+      const r = await fetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'verify_otp',phone,otp})})
       const d = await r.json()
       if (d.success) {
-        const user = await api.getUser(phone)
-        login(phone, 'sb_' + phone, user || {})
-        localStorage.setItem('mv_token', 'sb_' + phone)
-        localStorage.setItem('mv_phone', phone)
+        const user = d.user
+        if (!d.token || !user) throw new Error()
+        login(phone, d.token, user)
         if (!user?.onboarding_complete && !user?.persona) {
           nav('/onboarding')
         } else {
@@ -78,16 +78,13 @@ export default function Auth() {
   async function handleRegister(e) {
     e.preventDefault(); setErr('')
     if (phone.length < 10) { setErr('Enter valid 10-digit number'); return }
-    if (pass.length < 6) { setErr('Password must be at least 6 characters'); return }
+    if (pass.length < 8) { setErr('Password must be at least 8 characters'); return }
     if (pass !== pass2) { setErr('Passwords do not match'); return }
     setLoading(true)
     try {
       const d = await api.register(phone, pass, name || 'User')
       if (d.success) {
-        // Auto-login and go to onboarding
-        login(phone, 'sb_' + phone, { phone, name: name || 'User' })
-        localStorage.setItem('mv_token', 'sb_' + phone)
-        localStorage.setItem('mv_phone', phone)
+        login(phone, d.token, d.user)
         nav('/onboarding')
       }
       else setErr(d.message)
@@ -100,17 +97,17 @@ export default function Auth() {
       <div className="auth-box">
         <img src="/logo.png" alt="Viya" className="auth-logo-img" />
         <h1 className="auth-title">Viya</h1>
-        <p className="auth-sub">Your AI Life & Wealth Partner</p>
+        <p className="auth-sub">Track your spending with Viya</p>
 
         {/* Mode Toggle */}
-        <div className="auth-mode-toggle">
+        {otpAvailable && <div className="auth-mode-toggle">
           <button className={`mode-btn${mode==='password'?' active':''}`} onClick={() => { setMode('password'); setErr(''); setInfo('') }}>
             <Lock size={14}/> Password
           </button>
           <button className={`mode-btn${mode==='otp'?' active':''}`} onClick={() => { setMode('otp'); setStep('phone'); setErr(''); setInfo('') }}>
             <MessageCircle size={14}/> WhatsApp OTP
           </button>
-        </div>
+        </div>}
 
         {mode === 'otp' ? (
           // OTP LOGIN FLOW
@@ -121,7 +118,7 @@ export default function Auth() {
                   <Shield size={18} className="otp-shield"/>
                   <span>Login securely via WhatsApp OTP</span>
                 </div>
-                <div className="input-wrap"><Phone size={16}/><input type="tel" placeholder="Your 10-digit number" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} required maxLength={10}/></div>
+                <div className="input-wrap"><Phone size={16}/><input type="tel" placeholder="Your 10-digit number" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'').slice(0,10))} required autoComplete="tel"/></div>
                 {err && <p className="auth-err">{err}</p>}
                 {info && <p className="auth-info">{info}</p>}
                 <button type="submit" className="btn-primary full" disabled={loading}>
@@ -181,10 +178,10 @@ export default function Auth() {
               {tab === 'register' && (
                 <div className="input-wrap"><User size={16}/><input type="text" placeholder="Your name" value={name} onChange={e => setName(e.target.value)} required/></div>
               )}
-              <div className="input-wrap"><Phone size={16}/><input type="tel" placeholder="Phone number" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} required maxLength={10}/></div>
+              <div className="input-wrap"><Phone size={16}/><input type="tel" placeholder="Phone number" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'').slice(0,10))} required autoComplete="tel"/></div>
               <div className="input-wrap">
                 <Lock size={16}/>
-                <input type={showPass ? 'text' : 'password'} placeholder="Password" value={pass} onChange={e => setPass(e.target.value)} required minLength={6}/>
+                <input type={showPass ? 'text' : 'password'} placeholder="Password" value={pass} onChange={e => setPass(e.target.value)} required minLength={tab === 'register' ? 8 : 1}/>
                 <button type="button" onClick={() => setShowPass(!showPass)} style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}}>
                   {showPass ? <EyeOff size={16}/> : <Eye size={16}/>}
                 </button>
@@ -201,12 +198,12 @@ export default function Auth() {
               {err && <p className="auth-err">{err}</p>}
               {info && <p className="auth-info">{info}</p>}
               <button type="submit" className="btn-primary full" disabled={loading}>
-                {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : '🚀 Create Account & Setup Profile'}
+                {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create free account'}
               </button>
-              {tab === 'login' && <button type="button" className="link-btn" style={{marginTop:8, fontSize:13}} onClick={() => { setMode('otp'); setStep('phone'); setInfo('Use WhatsApp OTP to reset access') }}>Forgot password?</button>}
+              {otpAvailable && tab === 'login' && <button type="button" className="link-btn" style={{marginTop:8, fontSize:13}} onClick={() => { setMode('otp'); setStep('phone'); setInfo('Use WhatsApp OTP to reset access') }}>Forgot password?</button>}
               {tab === 'register' && (
                 <p style={{fontSize:11, color:'var(--text4)', marginTop:8, textAlign:'center', lineHeight:1.5}}>
-                  After registration, you'll set up your profile with name, age, goals & habits.
+                  Use at least 8 characters. You can skip setup and log your first purchase immediately.
                 </p>
               )}
             </form>

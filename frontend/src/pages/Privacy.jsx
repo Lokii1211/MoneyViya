@@ -7,38 +7,38 @@ export default function Privacy() {
   const nav = useNavigate()
   useDocumentMeta({
     title: 'Privacy Policy | Viya',
-    description: 'How Viya stores, encrypts, and protects your financial data — Row Level Security, AES-256 encryption, and what Gmail access is used for.',
+    description: 'How Viya processes your account, transactions, chat and exports.',
     path: '/privacy',
   })
 
   const sections = [
     {
       id: 'data', icon: <Database size={20}/>, title: 'Your Data',
-      content: `All your financial data is stored securely in Supabase with enterprise-grade encryption. We use Row Level Security (RLS) to ensure only you can access your data. Your phone number is the primary identifier for the app; you may optionally connect a Gmail account (see "Gmail Access" below).`
+      content: "Viya stores your profile and the entries you add in Supabase. Sign out on shared devices. Your session is saved in this browser until you sign out or it expires.",
     },
     {
       id: 'encryption', icon: <Lock size={20}/>, title: 'Encryption & Security',
-      content: `• All data is encrypted at rest (AES-256)\n• HTTPS/TLS encryption for all data in transit\n• Passwords are hashed and never stored in plain text\n• API keys are environment-secured and never exposed\n• Regular security audits and dependency updates`
+      content: "Passwords are checked on the server. Never send OTPs, passwords, full card numbers or bank credentials in chat or receipt images.",
     },
     {
       id: 'ai', icon: <Eye size={20}/>, title: 'AI & Chat Privacy',
-      content: `Your chat conversations with Viya are processed using Groq AI (LLaMA model) to generate responses and detect actions like logging expenses. We do NOT share your financial data with any third-party AI service beyond what's needed to generate a reply. Chat messages are stored in your account for continuity. We never sell or share your data with advertisers.`
+      content: "Chat can send your message, recent conversation, relevant records and uploaded documents to Groq to interpret your request. When enabled, OpenAI processes text for search embeddings. Use manual entry to skip chat.",
     },
     {
       id: 'gmail', icon: <Mail size={20}/>, title: 'Gmail Access (Email Intelligence)',
-      content: `If you choose to connect Gmail (an optional feature), Viya requests read-only access to your inbox (gmail.readonly) and label management (gmail.labels) through Google's official OAuth flow — never your password.\n\nWhat we access: the sender, subject line, and short preview snippet of emails, so Viya can auto-detect bank/merchant/bill emails and offer to log them as transactions or reminders. We do not read full email bodies, attachments, or emails unrelated to this purpose beyond what Gmail's API returns for that scan.\n\nWhat we store: only the sender, subject, and snippet needed to show you the detected item — not your full email content.\n\nWhat we don't do: we never use Gmail data for advertising, never sell it, and never share it with third parties. You can disconnect Gmail access at any time from Profile → Settings, which stops all access immediately; Google also lets you revoke access directly at myaccount.google.com/permissions.\n\nViya's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements.`
+      content: "Gmail connection is unavailable in this version.",
     },
     {
       id: 'whatsapp', icon: <Shield size={20}/>, title: 'WhatsApp Integration',
-      content: `WhatsApp messages are processed via the official Meta Cloud API. We only read messages sent directly to our business number. We never access your personal WhatsApp chats, contacts, or media. OTPs are generated securely and expire after 5 minutes.`
+      content: "WhatsApp features require separate provider configuration. Meta processes messages you choose to send through WhatsApp.",
     },
     {
       id: 'delete', icon: <Trash2 size={20}/>, title: 'Data Deletion',
-      content: `You can request complete data deletion at any time from Profile → Settings → Delete Account, or by contacting us through the Help & Support page. We permanently delete all your data — including transactions, habits, goals, chat history, and any connected Gmail data — within 48 hours of request.`
+      content: "Use Delete Account in Settings. If the app cannot confirm removal, do not assume your records were deleted. Export the information you need first.",
     },
     {
       id: 'export', icon: <Download size={20}/>, title: 'Data Export',
-      content: `You have the right to export all your data at any time. Go to Profile → Settings → Delete Account to download your data, or contact support at support@heyviya.com for a full export.`
+      content: "Open Money and choose Export CSV to download transactions from this month. The file will remain on your device until you delete it.",
     },
   ]
 
@@ -54,8 +54,8 @@ export default function Privacy() {
       {/* Trust banner */}
       <div style={{background:'linear-gradient(135deg, var(--primary-dim), var(--cyan-dim))', border:'1px solid var(--border2)', borderRadius:16, padding:'20px', marginBottom:20, textAlign:'center'}}>
         <Shield size={32} style={{color:'var(--primary)', marginBottom:8}} />
-        <div style={{fontSize:16, fontWeight:800, marginBottom:4}}>Your Data is Safe with Viya</div>
-        <div style={{fontSize:13, color:'var(--text2)', lineHeight:1.5}}>We use bank-grade security to protect your financial information. Your trust is our priority.</div>
+        <div style={{fontSize:16, fontWeight:800, marginBottom:4}}>Your data in Viya</div>
+        <div style={{fontSize:13, color:'var(--text2)', lineHeight:1.5}}>Read how Viya handles what you enter and which providers help process it.</div>
       </div>
 
       {/* Sections — always fully visible, not hidden behind clicks: this is a
@@ -76,8 +76,8 @@ export default function Privacy() {
       </div>
 
       <div style={{textAlign:'center', marginTop:24, fontSize:12, color:'var(--text3)', lineHeight:1.6}}>
-        <p>Viya follows industry-standard security practices.</p>
-        <p>Last updated: July 2026</p>
+        <p>Optional pricing votes write only the selected option to the application log.</p>
+        <p>Last updated: December 2026</p>
       </div>
     </div>
   )

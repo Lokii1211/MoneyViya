@@ -1,224 +1,84 @@
-const url = import.meta.env.VITE_SUPABASE_URL || ''
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
-const REST = url ? `${url}/rest/v1` : ''
-const hdrs = () => ({ 'apikey': key, 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' })
+import { cleanPhone, sessionHeaders, monthWindow, validAmount } from './account'
 
-function phoneFilter(phone) {
-  const clean = phone.replace(/[^\d]/g, '').replace(/^\+/, '')
-  const short = clean.replace(/^91/, '').slice(-10)
-  const long = '91' + short
-  return `or=(phone.eq.${short},phone.eq.${long})`
+const phoneFilter = phone => 'phone=eq.' + cleanPhone(phone)
+
+async function call(payload, authenticated = true) {
+  const response = await fetch('/api/auth', {
+    method: 'POST',
+    headers: authenticated ? sessionHeaders() : { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+  if (authenticated && response.status === 401) window.dispatchEvent(new Event('viya:expired'))
+  const body = await response.json()
+  if (!response.ok || !body.ok) throw new Error(body.error || 'Request failed. Please try again.')
+  return body
 }
 
-async function hashPassword(password, salt) {
-  const encoder = new TextEncoder()
-  const data = encoder.encode(salt + password)
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data)
-  return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('')
+async function rows(table, op, params = '', data) {
+  return (await call({ action: 'data', table, op, params, data })).rows
 }
+const query = (table, params) => rows(table, 'GET', params).catch(() => [])
+const insert = (table, data) => rows(table, 'POST', '', data).then(r => r[0]).catch(() => null)
+const update = (table, params, data) => rows(table, 'PATCH', params, data).then(r => r[0]).catch(() => null)
+const remove = (table, params) => rows(table, 'DELETE', params).then(r => r.length > 0).catch(() => false)
+const upsert = (table, data) => rows(table, 'UPSERT', '', data).then(r => r[0]).catch(() => null)
 
-function generateToken() {
-  const arr = new Uint8Array(32)
-  crypto.getRandomValues(arr)
-  return 'viya_' + Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('')
-}
-
-async function query(table, params = '') {
-  if (!REST) return []
+async function signIn(action, phone, password, name) {
   try {
-    const r = await fetch(`${REST}/${table}${params}`, { headers: hdrs() })
-    if (!r.ok) { console.error(`QUERY ${table} failed: ${r.status} ${await r.text().catch(() => '')}`); return [] }
-    return await r.json()
-  } catch (e) { console.error(`QUERY ${table} error:`, e); return [] }
-}
-
-async function insert(table, data) {
-  if (!REST) return null
-  try {
-    const r = await fetch(`${REST}/${table}`, { method: 'POST', headers: { ...hdrs(), 'Prefer': 'return=representation' }, body: JSON.stringify(data) })
-    if (!r.ok) { console.error(`INSERT ${table} failed: ${r.status} ${await r.text().catch(() => '')}`); return null }
-    const res = await r.json(); return Array.isArray(res) ? res[0] : res
-  } catch (e) { console.error(`INSERT ${table} error:`, e); return null }
-}
-
-async function update(table, filter, data) {
-  if (!REST) return null
-  try {
-    const r = await fetch(`${REST}/${table}?${filter}`, { method: 'PATCH', headers: { ...hdrs(), 'Prefer': 'return=representation' }, body: JSON.stringify(data) })
-    if (!r.ok) { console.error(`UPDATE ${table} failed: ${r.status} ${await r.text().catch(() => '')}`); return null }
-    const res = await r.json(); return Array.isArray(res) ? res[0] : res
-  } catch (e) { console.error(`UPDATE ${table} error:`, e); return null }
-}
-
-async function remove(table, filter) {
-  if (!REST) return false
-  try {
-    const r = await fetch(`${REST}/${table}?${filter}`, { method: 'DELETE', headers: hdrs() })
-    if (!r.ok) { console.error(`DELETE ${table} failed: ${r.status} ${await r.text().catch(() => '')}`); return false }
-    return true
-  } catch (e) { console.error(`DELETE ${table} error:`, e); return false }
-}
-
-async function upsert(table, data, onConflict) {
-  if (!REST) return null
-  try {
-    // Without on_conflict, PostgREST's merge-duplicates only targets the
-    // primary key — for tables like health_logs/medicine_checkins the PK
-    // is a fresh random UUID every insert, so it never matches, and the
-    // real UNIQUE(phone, log_date)-style constraint still rejects the
-    // insert as a plain duplicate (409) instead of merging into it.
-    const qs = onConflict ? `?on_conflict=${onConflict}` : ''
-    const r = await fetch(`${REST}/${table}${qs}`, { method: 'POST', headers: { ...hdrs(), 'Prefer': 'return=representation,resolution=merge-duplicates' }, body: JSON.stringify(data) })
-    if (!r.ok) { console.error(`UPSERT ${table} failed: ${r.status} ${await r.text().catch(() => '')}`); return null }
-    const res = await r.json(); return Array.isArray(res) ? res[0] : res
-  } catch (e) { console.error(`UPSERT ${table} error:`, e); return null }
+    const result = await call({ action, phone: cleanPhone(phone), password, name }, false)
+    if (!result.token || !result.user) throw new Error('Please try signing in again.')
+    return { ...result, success: true }
+  } catch (e) { return { success: false, message: e.message } }
 }
 
 export const api = {
-  async login(phone, password) {
-    try {
-      const cleanPhone = phone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
-      // Call serverless auth endpoint
-      try {
-        const resp = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'login', phone: cleanPhone, password }),
-        })
-        if (resp.ok) {
-          const data = await resp.json()
-          if (data.ok && data.user) {
-            const token = data.token || generateToken()
-            localStorage.setItem('mv_token', token)
-            localStorage.setItem('mv_phone', data.user.phone)
-            localStorage.setItem('mv_user', JSON.stringify(data.user))
-            return { success: true, token, user: data.user }
-          }
-          if (data.error) return { success: false, message: data.error }
-        }
-      } catch {
-        /* Fallback to direct client auth */
-      }
-
-      let users = await query('users', `?phone=eq.${cleanPhone}&select=*`)
-      if (!users.length) users = await query('users', `?phone=eq.91${cleanPhone}&select=*`)
-      if (!users.length) users = await query('users', `?phone=eq.${phone}&select=*`)
-      const user = users[0]
-      if (!user) return { success: false, message: 'Account not found. Register first.' }
-      const hashed = await hashPassword(password, cleanPhone)
-      if (user.password_hash !== hashed) return { success: false, message: 'Wrong password.' }
-      const token = generateToken()
-      localStorage.setItem('mv_token', token)
-      localStorage.setItem('mv_phone', user.phone)
-      localStorage.setItem('mv_user', JSON.stringify(user))
-      return { success: true, token, user }
-    } catch { return { success: false, message: 'Connection error.' } }
-  },
-
-  async register(phone, password, name = 'User') {
-    try {
-      const cleanPhone = phone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
-      // Call serverless auth endpoint
-      try {
-        const resp = await fetch('/api/auth', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'register', phone: cleanPhone, password, name }),
-        })
-        if (resp.ok) {
-          const data = await resp.json()
-          if (data.ok && data.user) {
-            const token = data.token || generateToken()
-            localStorage.setItem('mv_token', token)
-            localStorage.setItem('mv_phone', data.user.phone)
-            localStorage.setItem('mv_user', JSON.stringify(data.user))
-            return { success: true, message: 'Account created! Sign in now.', user: data.user, token }
-          }
-          if (data.error) return { success: false, message: data.error }
-        }
-      } catch {
-        /* Fallback to direct client registration */
-      }
-
-      const existing = await query('users', `?phone=eq.${cleanPhone}&select=phone`)
-      if (existing.length) return { success: false, message: 'Account exists. Sign in.' }
-      const hashed = await hashPassword(password, cleanPhone)
-      await insert('users', { phone: cleanPhone, password_hash: hashed, name })
-      return { success: true, message: 'Account created! Sign in now.' }
-    } catch { return { success: false, message: 'Connection error.' } }
-  },
-
+  login: (phone, password) => signIn('login', phone, password),
+  register: (phone, password, name) => signIn('register', phone, password, name),
+  vote: choice => call({action:'plan_vote',choice}),
+  verifySession: () => call({ action: 'verify_session' }),
   async changePassword(phone, currentPassword, newPassword) {
     try {
-      const cleanPhone = phone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
-      const users = await query('users', `?${phoneFilter(phone)}&select=password_hash`)
-      const user = users[0]
-      if (!user) return { success: false, message: 'Account not found.' }
-      const currentHashed = await hashPassword(currentPassword, cleanPhone)
-      if (user.password_hash !== currentHashed) return { success: false, message: 'Current password is incorrect.' }
-      const newHashed = await hashPassword(newPassword, cleanPhone)
-      await update('users', `phone=eq.${phone}`, { password_hash: newHashed })
+      await call({ action: 'change_password', currentPassword, newPassword })
       return { success: true }
-    } catch { return { success: false, message: 'Connection error.' } }
+    } catch (e) { return { success: false, message: e.message } }
   },
-
   async getUser(phone) {
-    const users = await query('users', `?${phoneFilter(phone)}&select=*`)
-    const user = users[0]
-    if (!user) return null
-    const txns = await query('transactions', `?${phoneFilter(phone)}&select=*&order=created_at.desc&limit=100`)
-    return { ...user, recent_transactions: txns }
+    const users = await query('users', phoneFilter(phone))
+    if (!users.length) return null
+    return { ...users[0], recent_transactions: await this.getTransactions(phone, 100) }
   },
-  async updateUser(phone, data) { return update('users', `phone=eq.${phone}`, data) },
-
-  async deleteAccount(phone) {
-    if (!REST) return { success: false }
-    const clean = phone.replace(/[^\d]/g, '').replace(/^91/, '').slice(-10)
-    const long = '91' + clean
-    const byPhone = [
-      'transactions', 'goals', 'habits', 'habit_checkins', 'notifications',
-      'chat_history', 'user_reminders', 'health_logs', 'meals', 'medicines',
-      'medicine_checkins', 'bills_and_dues', 'investments', 'emails',
-      'calendar_events', 'viya_memory', 'reviews', 'journal', 'subscriptions',
-    ]
-    for (const table of byPhone) {
-      await remove(table, `phone=in.(${clean},${long})`)
-    }
-    await remove('lending', `user_phone=in.(${clean},${long})`)
-    await remove('family_connections', `owner_phone=in.(${clean},${long})`)
-    await remove('family_connections', `member_phone=in.(${clean},${long})`)
-
-    // Verify the users row is actually gone before telling the caller it succeeded
-    try {
-      const r = await fetch(`${REST}/users?phone=in.(${clean},${long})`, { method: 'DELETE', headers: hdrs() })
-      if (!r.ok) return { success: false }
-      const remaining = await query('users', `?phone=in.(${clean},${long})&select=phone`)
-      return { success: remaining.length === 0 }
-    } catch { return { success: false } }
+  updateUser: (phone, data) => update('users', phoneFilter(phone), data),
+  async deleteAccount(phone, currentPassword) {
+    // A partial client-side cascade can lose data. Require the atomic database operation.
+    try { return { success: (await call({action: 'delete_account', currentPassword})).ok } }
+    catch { return { success: false } }
   },
-
   async getTransactions(phone, limit = 50) {
-    return query('transactions', `?${phoneFilter(phone)}&select=*&order=created_at.desc&limit=${limit}`)
+    return query('transactions', phoneFilter(phone) + '&order=created_at.desc&limit=' + limit)
   },
-  async addExpense(phone, amount, category, note) {
-    const r = await insert('transactions', { phone, type: 'expense', amount, category, description: note || '' })
-    const txns = await query('transactions', `?${phoneFilter(phone)}&type=eq.expense&select=amount`)
-    const total = txns.reduce((s, t) => s + Number(t.amount), 0)
-    await update('users', `phone=eq.${phone}`, { monthly_expenses: total })
-    return r
+  async monthTransactions(phone, now = new Date()) {
+    const [start, end] = monthWindow(now)
+    const result = []
+    for (let offset = 0; offset <= 100000; offset += 200) {
+      const batch = await rows('transactions','GET', phoneFilter(phone) +
+        '&created_at=gte.' + start + '&created_at=lt.' + end +
+        '&order=created_at.desc,id.desc&limit=200&offset=' + offset)
+      result.push(...batch)
+      if (batch.length < 200) return result
+    }
+    throw new Error('Transaction limit reached')
   },
-  async addIncome(phone, amount, source) {
-    const r = await insert('transactions', { phone, type: 'income', amount, category: source, description: source })
-    const txns = await query('transactions', `?${phoneFilter(phone)}&type=eq.income&select=amount`)
-    const total = txns.reduce((s, t) => s + Number(t.amount), 0)
-    await update('users', `phone=eq.${phone}`, { monthly_income: total })
-    return r
+  addExpense(phone, amount, category, note) {
+    return validAmount(amount) ? insert('transactions', { phone, type: 'expense', amount, category, description: note || '' }) : null
   },
-  async deleteTransaction(id) { return remove('transactions', `id=eq.${id}`) },
+  addIncome(phone, amount, category, note) {
+    return validAmount(amount) ? insert('transactions', { phone, type: 'income', amount, category, description: note || category }) : null
+  },
+  deleteTransaction: id => remove('transactions', 'id=eq.' + id),
 
   async getGoals(phone) { return query('goals', `?${phoneFilter(phone)}&status=eq.active&select=*&order=created_at.desc`) },
   async addGoal(phone, name, icon, target, deadline) {
-    return insert('goals', { phone, name, icon: icon || '🎯', target_amount: target, deadline: deadline || '', current_amount: 0, status: 'active', priority: 'medium' })
+    return insert('goals', { phone, name, icon: icon || '🎯', target_amount: target, deadline: deadline || null, current_amount: 0, status: 'active', priority: 'medium' })
   },
   async updateGoal(id, data) { return update('goals', `id=eq.${id}`, data) },
   async deleteGoal(id) { return remove('goals', `id=eq.${id}`) },
@@ -291,7 +151,7 @@ export const api = {
     try {
       const r = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: sessionHeaders(),
         body: JSON.stringify({ phone, message, history: history.slice(-8) }),
         signal: controller.signal,
       })

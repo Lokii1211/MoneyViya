@@ -1,3 +1,4 @@
+import { ledgerDate, totals } from '../lib/account'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -109,15 +110,13 @@ export default function Budget() {
       // Fetch user data and transactions in parallel
       const [user, transactions] = await Promise.all([
         api.getUser(phone),
-        api.getTransactions(phone, 500),
+        api.monthTransactions(phone),
       ])
 
       if (user?.daily_budget) setDailyBudget(Number(user.daily_budget))
       if (user?.age) setUserAge(Number(user.age))
-      const todayStr = new Date().toDateString()
-      const spentToday = (user?.recent_transactions || [])
-        .filter(t => t.type === 'expense' && new Date(t.created_at).toDateString() === todayStr)
-        .reduce((s, t) => s + Number(t.amount), 0)
+      const todayStr = ledgerDate(new Date())
+      const spentToday = totals(transactions).todaySpent
       setTodaySpent(spentToday)
 
       // Real over-budget notification — once per day, not just a passive banner
@@ -137,15 +136,7 @@ export default function Budget() {
       // Filter expenses only and aggregate by category
       const expenses = (transactions || []).filter(t => t.type === 'expense')
 
-      // Filter to current month only
-      const now = new Date()
-      const currentMonth = now.getMonth()
-      const currentYear = now.getFullYear()
-      const thisMonthExpenses = expenses.filter(t => {
-        const d = new Date(t.created_at)
-        return d.getMonth() === currentMonth && d.getFullYear() === currentYear
-      })
-
+      const thisMonthExpenses = expenses
       const grouped = {}
       thisMonthExpenses.forEach(t => {
         const cat = normalizeCategory(t.category)

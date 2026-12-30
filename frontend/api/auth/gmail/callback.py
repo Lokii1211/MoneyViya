@@ -82,6 +82,8 @@ def _sb_headers():
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        # Integration UI is pending account-bound consent.
+        return self.send_error(503, "Integration not yet available")
         """Handle Google OAuth callback — exchange code for tokens"""
         try:
             parsed = urlparse(self.path)

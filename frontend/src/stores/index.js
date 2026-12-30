@@ -1,3 +1,4 @@
+import { totals } from '../lib/account'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -7,17 +8,22 @@ export const useUserStore = create(persist((set, get) => ({
   onboardingCompleted: false, isPremium: false,
 
   login: (phone, token, user) => {
-    const clean = phone.replace(/[+\s]/g, '').replace(/^91/, '').slice(-10)
+    const clean = phone.replace(/[+\s]/g, '').replace(/^91(?=\d{10}$)/, '').slice(-10)
     localStorage.setItem('mv_phone', clean)
     localStorage.setItem('mv_token', token)
     localStorage.setItem('mv_user', JSON.stringify(user || {}))
     set({ phone: clean, token, user, isLoggedIn: true })
   },
   logout: () => {
-    localStorage.removeItem('mv_phone')
+    for (const k of Object.keys(localStorage)) {
+      if (k.startsWith('mv_') || k === 'viya-finance') localStorage.removeItem(k)
+    }
+    useFinanceStore.setState(useFinanceStore.getInitialState(), true)
+    useChatStore.getState().clearChat()
+    useNotificationStore.setState(useNotificationStore.getInitialState(), true)
     localStorage.removeItem('mv_token')
     localStorage.removeItem('mv_user')
-    set({ user: null, phone: '', token: '', isLoggedIn: false, persona: '', onboardingCompleted: false })
+    set({ user: null, phone: '', token: '', isLoggedIn: false, isPremium: false, persona: '', onboardingCompleted: false })
   },
   setUser: (user) => set(s => ({ user: typeof user === 'function' ? user(s.user) : user })),
   setTheme: (theme) => { document.documentElement.setAttribute('data-theme', theme); set({ theme }) },
@@ -29,7 +35,7 @@ export const useUserStore = create(persist((set, get) => ({
   setLanguage: (l) => set({ language: l }),
   setPersona: (p) => set({ persona: p }),
   completeOnboarding: () => set({ onboardingCompleted: true }),
-}), { name: 'viya-user' }))
+}), { name: 'viya-user', partialize: ({theme,language,phone,token,isLoggedIn}) => ({theme,language,phone,token,isLoggedIn}) }))
 
 export const useFinanceStore = create(persist((set, get) => ({
   transactions: [], goals: [], monthlyIncome: 0, monthlyExpenses: 0, dailyBudget: 0,
@@ -42,14 +48,8 @@ export const useFinanceStore = create(persist((set, get) => ({
   removeGoal: (id) => set(s => ({ goals: s.goals.filter(g => g.id !== id) })),
   setMonthlyIncome: (v) => set({ monthlyIncome: v }),
   setMonthlyExpenses: (v) => set({ monthlyExpenses: v }),
-  getTodaySpent: () => {
-    const today = new Date().toISOString().split('T')[0]
-    return get().transactions.filter(t => t.type === 'expense' && t.created_at?.startsWith(today)).reduce((s, t) => s + Number(t.amount), 0)
-  },
-  getMonthSpent: () => {
-    const m = new Date().toISOString().slice(0, 7)
-    return get().transactions.filter(t => t.type === 'expense' && t.created_at?.startsWith(m)).reduce((s, t) => s + Number(t.amount), 0)
-  },
+  getTodaySpent: () => totals(get().transactions).todaySpent,
+  getMonthSpent: () => totals(get().transactions).expense,
 }), { name: 'viya-finance' }))
 
 export const useChatStore = create((set) => ({

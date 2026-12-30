@@ -68,8 +68,19 @@ jobs:
       - name: Run Crypto Utils Test
         run: python3 tests/test_crypto_utils.py
 
-      - name: Train Intent Gate Verification
-        run: python3 ml/train_intent_gate.py
+      - name: Test API account and ledger contracts
+        run: python3 tests/test_account_flows.py
+
+      - name: Verify the shipped intent classifier loads
+        run: |
+          cd frontend/api
+          python3 -c "import _intent_gate as g; assert g.action_probability('spent 500') is not None"
+
+      - name: Verify intent gate retraining when labelled data is available
+        if: hashFiles('tests/data/intent_dataset.jsonl') != ''
+        run: |
+          pip install numpy scikit-learn
+          python3 ml/train_intent_gate.py
 
   # ─── Stage 3: Frontend Build & Test ───
   frontend-build:

@@ -13,6 +13,10 @@ Allow: /$
 Allow: /privacy
 Allow: /terms
 Allow: /help
-Allow: /auth
+Allow: /assets/
+Allow: /logo-
+Allow: /og-image.png
+Allow: /llms.txt
+Allow: /sitemap.xml
 
 Sitemap: https://heyviya.vercel.app/sitemap.xml

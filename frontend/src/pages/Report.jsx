@@ -1,3 +1,4 @@
+import { ledgerDate, totals } from '../lib/account'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -10,53 +11,38 @@ export default function Report() {
   const { phone, user } = useApp()
   const nav = useNavigate()
   const toast = useToast()
-  const [transactions, setTransactions] = useState([])
+  const [filtered, setFiltered] = useState([])
+  const [previous, setPrevious] = useState([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [monthOffset, setMonthOffset] = useState(0)
-
   const targetMonth = useMemo(() => {
-    const d = new Date()
-    d.setMonth(d.getMonth() + monthOffset)
-    return d
+    const [year, month] = ledgerDate(new Date()).split('-').map(Number)
+    return new Date(Date.UTC(year, month - 1 + monthOffset, 1, 12))
   }, [monthOffset])
-
-  const monthLabel = targetMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
-
+  const prior = useMemo(() => new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() - 1, 1, 12)), [targetMonth])
+  const monthLabel = targetMonth.toLocaleDateString('en-IN', {month:'long',year:'numeric',timeZone:'Asia/Kolkata'})
   useEffect(() => {
     if (!phone) return
+    let current = true
     setLoading(true)
-    api.getTransactions(phone, 200).then(txns => {
-      setTransactions(txns || [])
-      setLoading(false)
-    }).catch(() => setLoading(false))
-  }, [phone])
-
-  const filtered = useMemo(() => {
-    const prefix = `${targetMonth.getFullYear()}-${String(targetMonth.getMonth() + 1).padStart(2, '0')}`
-    return transactions.filter(t => t.created_at?.startsWith(prefix))
-  }, [transactions, targetMonth])
-
-  const prevMonthFiltered = useMemo(() => {
-    const prev = new Date(targetMonth)
-    prev.setMonth(prev.getMonth() - 1)
-    const prefix = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`
-    return transactions.filter(t => t.created_at?.startsWith(prefix))
-  }, [transactions, targetMonth])
-
-  const income = filtered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-  const expenses = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-  const savings = income - expenses
+    setFailed(false)
+    Promise.all([api.monthTransactions(phone, targetMonth),api.monthTransactions(phone, prior)])
+      .then(([a,b]) => { if(current) {setFiltered(a); setPrevious(b)} })
+      .catch(() => { if(current) setFailed(true) })
+      .finally(() => { if(current) setLoading(false) })
+    return () => { current = false }
+  }, [phone, targetMonth, prior])
+  const { income, expense: expenses, net: savings } = totals(filtered,targetMonth)
+  const { income: prevIncome, expense: prevExpenses } = totals(previous,prior)
   const savingsRate = income > 0 ? Math.round((savings / income) * 100) : 0
-
-  const prevExpenses = prevMonthFiltered.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-  const prevIncome = prevMonthFiltered.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
   const expenseChangePct = prevExpenses > 0 ? Math.round(((expenses - prevExpenses) / prevExpenses) * 100) : null
   const incomeChangePct = prevIncome > 0 ? Math.round(((income - prevIncome) / prevIncome) * 100) : null
 
   const categoryBreakdown = useMemo(() => {
     const map = {}
     filtered.filter(t => t.type === 'expense').forEach(t => {
-      const cat = t.category || 'Other'
+      const cat = (t.category || 'Other').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
       map[cat] = (map[cat] || 0) + Number(t.amount)
     })
     return Object.entries(map).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount)
@@ -70,11 +56,11 @@ export default function Report() {
 
   const dailySpend = useMemo(() => {
     const map = {}
-    const year = targetMonth.getFullYear(), month = targetMonth.getMonth()
+    const year = targetMonth.getUTCFullYear(), month = targetMonth.getUTCMonth()
     const daysInMonth = new Date(year, month + 1, 0).getDate()
     for (let d = 1; d <= daysInMonth; d++) map[d] = 0
     filtered.filter(t => t.type === 'expense').forEach(t => {
-      const day = new Date(t.created_at).getDate()
+      const day = Number(ledgerDate(t.created_at).slice(-2))
       map[day] = (map[day] || 0) + Number(t.amount)
     })
     return Object.entries(map).map(([day, amount]) => ({ day: Number(day), amount }))
@@ -83,7 +69,7 @@ export default function Report() {
   const maxDailySpend = Math.max(...dailySpend.map(d => d.amount), 1)
 
   const isCurrentMonth = monthOffset === 0
-  const daysElapsed = isCurrentMonth ? new Date().getDate() : dailySpend.length
+  const daysElapsed = isCurrentMonth ? Number(ledgerDate(new Date()).slice(-2)) : dailySpend.length
   const avgDailySpend = daysElapsed > 0 ? Math.round(expenses / daysElapsed) : 0
   const highestDay = dailySpend.reduce((max, d) => d.amount > max.amount ? d : max, { day: 0, amount: 0 })
 
@@ -115,6 +101,7 @@ export default function Report() {
     </div>
   )
 
+  if (failed) return <div className="page" role="alert">Couldn’t load your report. <button className="btn-secondary" onClick={() => location.reload()}>Try again</button></div>
   return (
     <div className="page" style={{ paddingBottom: 100 }}>
       {/* Header */}
@@ -275,7 +262,7 @@ export default function Report() {
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 100, padding: '0 4px' }}>
               {dailySpend.map(d => {
                 const h = d.amount > 0 ? Math.max((d.amount / maxDailySpend) * 100, 4) : 0
-                const isToday = monthOffset === 0 && d.day === new Date().getDate()
+                const isToday = monthOffset === 0 && d.day === Number(ledgerDate(new Date()).slice(-2))
                 return (
                   <div key={d.day} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
                     <div style={{

@@ -1,3 +1,4 @@
+import { sessionHeaders } from '../lib/account'
 /**
  * Viya SMS Receiver — Capacitor Plugin
  * ======================================
@@ -20,7 +21,7 @@ async function ingestSMS(body, sender, receivedAt) {
   if (!phone) return null;
   const r = await fetch(`${API_URL}/api/sms/process`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: sessionHeaders(),
     body: JSON.stringify({ phone, messages: [{ body, sender, received_at: receivedAt }] })
   });
   return r.ok ? { data: await r.json() } : null;
@@ -31,7 +32,7 @@ async function ingestSMSBatch(messages) {
   if (!phone) return null;
   const r = await fetch(`${API_URL}/api/sms/process`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: sessionHeaders(),
     body: JSON.stringify({ phone, messages })
   });
   return r.ok ? { data: await r.json() } : null;

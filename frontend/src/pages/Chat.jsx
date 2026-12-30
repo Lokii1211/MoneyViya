@@ -1,3 +1,4 @@
+import { sessionHeaders } from '../lib/account'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -30,7 +31,7 @@ const QUICK_ACTIONS = [
 // ── Markdown formatter ────────────────────────────────────────────────────────
 function fmt(text) {
   if (!text) return ''
-  return text
+  return String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/`(.*?)`/g, '<code class="inline-code">$1</code>')
@@ -51,6 +52,8 @@ function ActionBadge({ action }) {
     memory:     { icon: '🧠', label: `Remembered: ${action.key}`, color: '#7C6AF9', bg: 'rgba(124,106,249,0.1)' },
     habit_not_found: { icon: '⚠️', label: `Habit not found — add it first!`, color: '#FF9500', bg: 'rgba(255,149,0,0.1)' },
   }
+  if (action.ok === false) return <small role="alert">Couldn’t save. Please retry.</small>
+  if (action.duplicate) return <small>Already recorded</small>
   const cfg = map[action.type] || { icon: '✅', label: action.type, color: '#00E5B0', bg: 'rgba(0,229,176,0.1)' }
   return (
     <div className="action-badge" style={{ background: cfg.bg, borderColor: cfg.color + '40' }}>
@@ -283,7 +286,7 @@ export default function Chat() {
       try {
         const image = await fileToBase64(file)
         const resp = await fetch('/api/chat?action=extract_image', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: sessionHeaders(),
           body: JSON.stringify({ image, phone }),
         })
         const data = await resp.json()
@@ -301,7 +304,7 @@ export default function Chat() {
       try {
         const pdf = await fileToBase64(file)
         const resp = await fetch('/api/chat?action=extract_pdf', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: sessionHeaders(),
           body: JSON.stringify({ pdf, phone }),
         })
         const data = await resp.json()
@@ -543,7 +546,7 @@ export default function Chat() {
               try {
                 const image = await fileToBase64(file)
                 const resp = await fetch('/api/chat?action=extract_image', {
-                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  method: 'POST', headers: sessionHeaders(),
                   body: JSON.stringify({ image, phone }),
                 })
                 const data = await resp.json()

@@ -11,8 +11,8 @@ import re
 from http.server import BaseHTTPRequestHandler
 from datetime import datetime
 
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 
 # Bank SMS patterns (Indian banks)
 SMS_PATTERNS = [
@@ -92,9 +92,14 @@ class handler(BaseHTTPRequestHandler):
             content_length = int(self.headers.get("Content-Length", 0))
             body = self.rfile.read(content_length)
             data = json.loads(body) if body else {}
-            
-            phone = data.get("phone", "")
-            
+
+            import os, sys
+            sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            from _session import authenticated_phone
+            phone = authenticated_phone(self.headers)
+            if not phone or data.get("phone") != phone:
+                return self._respond(401, {"error": "Sign in again"})
+
             # Normalize messages list from various payload formats
             messages = data.get("messages") or data.get("batch") or []
             if not messages:
@@ -105,21 +110,21 @@ class handler(BaseHTTPRequestHandler):
             if not phone or not messages:
                 self._respond(400, {"error": "phone and message(s) required"})
                 return
-            
+
             results = []
             saved = 0
-            
+
             for sms in messages:
                 sms_text = sms.get("body", "") if isinstance(sms, dict) else str(sms)
                 parsed = parse_sms(sms_text)
-                
+
                 if parsed:
                     parsed["phone"] = phone
                     # Save to Supabase
                     if self._save_expense(parsed):
                         saved += 1
                     results.append(parsed)
-            
+
             self._respond(200, {
                 "status": "ok",
                 "processed": len(messages),
@@ -145,7 +150,7 @@ class handler(BaseHTTPRequestHandler):
                         "type": tx["type"], "source": "sms",
                     },
                     headers={
-                        "apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
+                        "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
                         "Content-Type": "application/json", "Prefer": "return=minimal"
                     }
                 )

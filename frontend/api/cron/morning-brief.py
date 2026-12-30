@@ -14,8 +14,8 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 WA_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
 WA_PHONE_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
 
@@ -27,31 +27,31 @@ class handler(BaseHTTPRequestHandler):
             # Verify cron secret (optional security)
             auth = self.headers.get("Authorization", "")
             cron_secret = os.getenv("CRON_SECRET", "")
-            
-            if cron_secret and auth != f"Bearer {cron_secret}":
+
+            if not cron_secret or auth != f"Bearer {cron_secret}":
                 self._respond(401, {"error": "Unauthorized"})
                 return
-            
+
             sent_count = 0
             errors = []
-            
+
             # Get all active users
             users = self._get_active_users()
-            
+
             for user in users:
                 phone = user.get("phone", "")
                 name = user.get("name", "Friend")
-                
+
                 if not phone:
                     continue
-                
+
                 try:
                     brief = self._build_brief(user)
                     self._send_whatsapp(phone, brief)
                     sent_count += 1
                 except Exception as e:
                     errors.append(f"{phone}: {str(e)}")
-            
+
             self._respond(200, {
                 "status": "ok",
                 "sent": sent_count,
@@ -126,7 +126,7 @@ class handler(BaseHTTPRequestHandler):
             today_str = now.strftime("%Y-%m-%d")
             yesterday = now - timedelta(days=1)
             yesterday_str = yesterday.strftime("%Y-%m-%d")
-            headers = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
+            headers = {"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", "")}
             with httpx.Client(timeout=10) as client:
                 resp = client.get(
                     f"{SUPABASE_URL}/rest/v1/users?select=phone,name,daily_budget&limit=100",

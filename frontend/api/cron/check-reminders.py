@@ -52,20 +52,20 @@ class handler(BaseHTTPRequestHandler):
 
             auth = self.headers.get("Authorization", "")
             cron_secret = os.getenv("CRON_SECRET", "")
-            if cron_secret and auth != f"Bearer {cron_secret}":
+            if not cron_secret or auth != f"Bearer {cron_secret}":
                 self._respond(401, {"error": "Unauthorized"})
                 return
 
-            SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-            SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+            SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+            SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 
             if not SUPABASE_URL or not SUPABASE_KEY:
                 self._respond(500, {"error": "Supabase not configured"})
                 return
 
             headers = {
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
                 "Content-Type": "application/json",
                 "Prefer": "return=representation"
             }
@@ -367,13 +367,13 @@ class handler(BaseHTTPRequestHandler):
         try:
             import httpx
 
-            SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-            SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+            SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+            SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
             today_str = datetime.utcnow().strftime("%Y-%m-%d")
 
             headers = {
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
                 "Content-Type": "application/json"
             }
 

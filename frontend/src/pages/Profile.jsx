@@ -92,7 +92,7 @@ export default function Profile() {
     localStorage.setItem('mv_avatar', emoji)
     setShowAvatarPicker(false)
     setUser(prev => ({ ...prev, avatar: emoji }))
-    await api.updateUser(phone, { avatar: emoji })
+    setToast('Avatar saved on this device')
   }
 
   async function handleAvatarUpload(e) {
@@ -107,8 +107,7 @@ export default function Profile() {
       localStorage.setItem('mv_avatar', dataUrl)
       setShowAvatarPicker(false)
       setUser(prev => ({ ...prev, avatar: dataUrl }))
-      const ok = await api.updateUser(phone, { avatar: dataUrl })
-      setToast(ok ? 'Profile photo updated!' : 'Saved on this device — sync failed, check your connection')
+      setToast('Photo saved on this device')
     } catch {
       setToast('Could not process that image')
     }
@@ -145,7 +144,11 @@ export default function Profile() {
         monthly_income: editForm.monthly_income ? Number(editForm.monthly_income) : 0,
         daily_budget: editForm.daily_budget ? Number(editForm.daily_budget) : 1000,
       }
-      await api.updateUser(phone, updateData)
+      if (!await api.updateUser(phone, updateData)) {
+        setToast('Could not save your profile. Please retry.')
+        setSaving(false)
+        return
+      }
       setUser(prev => ({ ...prev, ...updateData }))
       setEditing(false)
     } catch (e) { console.error('Save error:', e) }
@@ -282,7 +285,7 @@ export default function Profile() {
               <button className="avatar-reset-btn" onClick={async () => {
                 setSelectedAvatar(''); localStorage.removeItem('mv_avatar'); setShowAvatarPicker(false)
                 setUser(prev => ({ ...prev, avatar: '' }))
-                await api.updateUser(phone, { avatar: '' })
+                localStorage.removeItem('mv_avatar')
               }}>
                 Use Letter Initial
               </button>

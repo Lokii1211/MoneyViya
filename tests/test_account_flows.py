@@ -1,0 +1,99 @@
+"""Offline tests. No external traffic or secrets."""
+import io
+import json
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'frontend' / 'api'))
+import _account
+import _session
+from auth import index as auth
+
+PHONE = "9112345678"
+
+
+class AccountTests(unittest.TestCase):
+    def setUp(self):
+        for m, key, val in [(auth,"SUPABASE_URL","https://example.invalid"),
+                            (auth,"SUPABASE_KEY","dummy"), (auth,"AUTH_SECRET","x"*48),
+                            (_session,"AUTH_SECRET","x"*48)]:
+            mock = patch.object(m,key,val)
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def call(self, payload, token=""):
+        body = json.dumps(payload).encode()
+        h = object.__new__(auth.handler)
+        h.headers = {"Content-Length":str(len(body)), "Authorization":"Bearer "+token}
+        h.rfile = io.BytesIO(body)
+        result = []
+        h._respond = lambda code, data: result.extend((code, data))
+        h.do_POST()
+        return result
+
+    def test_register_login_verify(self):
+        account = {}
+        def create(data):
+            account.update(data)
+            return {**account, "mfa_secret":"private", "otp_code":"private"}
+        payload = dict(action="register", phone="+91 "+PHONE, name="Fixture", password="fixture-123!")
+        with patch.object(auth, "_sb_fetch_user", side_effect=lambda _:account or None), patch.object(auth, "_sb_create_user", side_effect=create):
+            status, result = self.call(payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(account["language"], "en")
+            self.assertNotIn("preferred_language",account)
+            self.assertFalse({"password_hash","otp_code","mfa_secret"}.intersection(result['user']))
+            self.assertEqual(self.call(payload)[0],409)
+            self.assertEqual(self.call(dict(payload, action="login",password="wrong"))[0],401)
+            code, signed_in = self.call(dict(payload,action="login"))
+            self.assertEqual(code,200)
+            code, session = self.call({"action":"verify_session"}, signed_in['token'])
+            self.assertEqual((code,session['user']['phone']),(200,PHONE))
+
+    def test_unavailable_lookup_does_not_create_account(self):
+        with patch.object(auth, "_sb_fetch_user", side_effect=RuntimeError()), patch.object(auth, "_sb_create_user") as insert:
+            self.assertEqual(self.call(dict(action="register",phone=PHONE,name="Fixture",password="test-only"))[0],503)
+            insert.assert_not_called()
+
+    def test_session_required(self):
+        with patch.object(_account,"execute") as execute:
+            self.assertEqual(self.call({"action":"data"})[0],401)
+            execute.assert_not_called()
+
+    def test_row_scope_and_identity(self):
+        _,_,query,_ = _account.scoped_request(PHONE,dict(op="DELETE",table="transactions",params="id=eq.1"))
+        self.assertIn(("phone",f"in.({PHONE},91{PHONE})"),query)
+        _,_,_,data = _account.scoped_request(PHONE,dict(op="POST",table="transactions",data=dict(amount=15,type="income")))
+        self.assertEqual(data["phone"],PHONE)
+
+    def test_invalid_records(self):
+        for req in [dict(op="PATCH",table="users",data={"plan":"professional"}),
+                    dict(op="DELETE",table="transactions"),
+                    dict(op="GET",table="users",params="phone=eq.9111111111"),
+                    dict(op="POST",table="transactions",data={"amount":-2,"type":"income"})]:
+            with self.assertRaises(ValueError):
+                _account.scoped_request(PHONE,req)
+
+    def test_ledger_flow(self):
+        token = _session._generate_token(PHONE)
+        saved = {"phone":PHONE, "type":"expense","amount":130, "id":"123"}
+        def fake(req, timeout):
+            self.assertEqual(req.get_header("Apikey"), "dummy")
+            self.assertIsNone(req.get_header("Authorization"))
+            if req.method=="POST":
+                self.assertEqual(json.loads(req.data)["phone"],PHONE)
+            else:
+                self.assertIn(PHONE,req.full_url)
+            return io.BytesIO(json.dumps([saved]).encode())
+        with patch.object(_account,'urlopen',side_effect=fake):
+            for body in [dict(op="POST",data=dict(amount=130,type="expense")),
+                         dict(op="GET",params=f"phone=eq.{PHONE}&order=created_at.desc,id.desc&limit=200&offset=0"),
+                         dict(op="DELETE",params="id=eq.123")]:
+                code,result=self.call(dict(body,action="data",table="transactions"),token)
+                self.assertEqual(code,200)
+                self.assertEqual(result["rows"],[saved])
+
+
+if __name__ == "__main__":
+    unittest.main()

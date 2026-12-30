@@ -25,8 +25,8 @@ import _rag
 
 ALPHA_VANTAGE_API_KEY = os.getenv("ALPHA_VANTAGE_API_KEY", "").strip()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-SUPABASE_URL = os.getenv("VITE_SUPABASE_URL", os.getenv("SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("VITE_SUPABASE_ANON_KEY", os.getenv("SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 
 # General personal-finance topics — not US-earnings/tech noise, relevant to
 # an Indian retail user's savings/investment decisions.
@@ -111,8 +111,8 @@ def upsert_news(row):
             f"{SUPABASE_URL}/rest/v1/news_articles?on_conflict=url",
             data=json.dumps(row).encode(), method="POST",
             headers={
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
+                "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
                 "Content-Type": "application/json",
                 "Prefer": "resolution=merge-duplicates,return=minimal",
             },
@@ -133,7 +133,7 @@ class handler(BaseHTTPRequestHandler):
         try:
             auth = self.headers.get("Authorization", "")
             cron_secret = os.getenv("CRON_SECRET", "")
-            if cron_secret and auth != f"Bearer {cron_secret}":
+            if not cron_secret or auth != f"Bearer {cron_secret}":
                 self._respond(401, {"error": "Unauthorized"})
                 return
 

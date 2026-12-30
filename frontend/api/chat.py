@@ -26,21 +26,24 @@ from urllib.parse import parse_qs, urlparse, quote
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _rag
 import _intent_gate
+from _session import authenticated_phone
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-SUPABASE_URL = os.getenv("SUPABASE_URL", os.getenv("VITE_SUPABASE_URL", "")).strip()
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY", os.getenv("VITE_SUPABASE_ANON_KEY", "")).strip()
+SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
 
 # TEMP diagnostic only — see call_groq's 429 handler. Not persisted, not
 # shown to users; just a same-process scratch spot so a diagnostic curl
 # can read back the real Groq rate-limit detail. Remove once diagnosed.
 _LAST_429_DIAG = {"info": None}
 
-_NOW = datetime.now()
-TODAY = _NOW.strftime("%Y-%m-%d")
-TOMORROW = (_NOW + timedelta(days=1)).strftime("%Y-%m-%d")
+def india_now():
+    return datetime.utcnow() + timedelta(hours=5, minutes=30)
 
-SYSTEM_PROMPT = f"""You are Viya — an AI second brain and personal life assistant for Indian users. You're like a brilliant, warm best friend who's also a chartered accountant, life coach, and therapist all in one.
+TODAY = "{today_ist}"
+TOMORROW = "{tomorrow_ist}"
+
+SYSTEM_PROMPT = f"""You are Viya — a friendly personal tracking assistant for India. Give educational information only, avoid specific investment or medical instructions, and never claim professional credentials.
 
 TODAY: {TODAY} | TOMORROW: {TOMORROW}
 
@@ -279,8 +282,8 @@ USER CONTEXT:
 
 def _sb_headers(extra=None):
     h = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
+        "apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
+
         "Content-Type": "application/json",
         "Prefer": "return=representation",
     }
@@ -300,7 +303,7 @@ def sb_get(path):
         with urllib.request.urlopen(req, timeout=7) as r:
             return json.loads(r.read()) or []
     except Exception as e:
-        print(f"[SB GET] {path[:60]}: {e}")
+        print("[SB GET] request failed")
         return []
 
 
@@ -376,6 +379,7 @@ def get_context(phone, message=None):
     short = norm_phone(phone)
     if not short:
         return "New user — no data yet."
+    TODAY = india_now().date().isoformat()
     ctx_parts = []
     try:
         # Fast single-query RPC context consolidation
@@ -392,12 +396,12 @@ def get_context(phone, message=None):
             m_exp = rpc_data.get("month_expenses", 0) or 0
             m_inc = rpc_data.get("month_income", 0) or 0
             ctx_parts.append(f"Name: {u.get('name','User')} | Income: ₹{u.get('monthly_income', m_inc):,.0f}/mo | Spent this month: ₹{m_exp:,.0f} | Daily budget: ₹{u.get('daily_budget',1000):,.0f}")
-            
+
             txns = rpc_data.get("recent_transactions") or []
             if txns:
                 lines = [f"  {t.get('type','')}: ₹{t.get('amount',0)} ({t.get('category','')}) {t.get('description','')}" for t in txns[:5]]
                 ctx_parts.append("Recent txns:\n" + "\n".join(lines))
-            
+
             habits = rpc_data.get("habits") or []
             if habits:
                 h_lines = [f"  {h.get('name','')} (streak: {h.get('current_streak',0)})" for h in habits[:4]]
@@ -547,6 +551,8 @@ def execute_actions(action_lines, phone):
     short = norm_phone(phone)
     if not short:
         return []
+    _NOW = india_now()
+    TODAY = _NOW.date().isoformat()
     executed = []
 
     # transactions/goals/habits all have FOREIGN KEY (phone) REFERENCES
@@ -568,6 +574,10 @@ def execute_actions(action_lines, phone):
         if not parts:
             continue
         atype = parts[0].upper()
+        if atype in ("LOG_EXPENSE", "LOG_INCOME"):
+            if len(parts) < 2 or not re.fullmatch(r"[0-9]{1,10}(?:\.[0-9]{1,2})?", parts[1]) or float(parts[1]) <= 0:
+                executed.append({"type": "invalid_amount", "ok": False})
+                continue
 
         try:
             if atype == "LOG_EXPENSE" and len(parts) >= 4:
@@ -598,6 +608,9 @@ def execute_actions(action_lines, phone):
                 # said "Done!". Fixed to match the real schema and support
                 # recurring frequency, not just one-time.
                 title = parts[1]
+                if not re.fullmatch(r"(?:[01]?[0-9]|2[0-3])", parts[2]) or not re.fullmatch(r"[0-5]?[0-9]", parts[3]):
+                    executed.append({"type": "invalid_time", "ok": False})
+                    continue
                 hour = parts[2].zfill(2)
                 minute = parts[3].zfill(2)
                 freq = parts[4].lower() if parts[4].lower() in ("once", "daily", "weekly", "monthly") else "once"
@@ -1002,7 +1015,10 @@ def extract_pdf_text(pdf_b64):
 
 def process_message(phone, message, history=None):
     context = get_context(phone, message)
-    system = SYSTEM_PROMPT.replace("{context}", context)
+    current = india_now().date()
+    system = (SYSTEM_PROMPT.replace("{today_ist}", current.isoformat())
+              .replace("{tomorrow_ist}", (current + timedelta(days=1)).isoformat())
+              .replace("{context}", context))
 
     msgs = [{"role": "system", "content": system}]
     for h in (history or [])[-10:]:
@@ -1074,29 +1090,21 @@ def process_message(phone, message, history=None):
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        try:
-            parsed = urlparse(self.path)
-            params = parse_qs(parsed.query)
-            phone = params.get("phone", [""])[0]
-            message = params.get("message", [""])[0]
-            if not message:
-                self._respond(400, {"error": "No message"}); return
-            _LAST_429_DIAG["info"] = None
-            reply, executed = process_message(phone, message)
-            resp = {"reply": reply, "actions_executed": executed, "success": True}
-            if _LAST_429_DIAG["info"]:
-                resp["debug_429"] = _LAST_429_DIAG["info"]
-            self._respond(200, resp)
-        except Exception as e:
-            print(f"[CHAT] do_GET failed: {e}")
-            self._respond(200, {"reply": "Something went wrong on my end — try that again in a moment.", "actions_executed": [], "success": False})
+        self._respond(405, {"error": "Use POST"})
 
     def do_POST(self):
         try:
             parsed = urlparse(self.path)
             action = parse_qs(parsed.query).get("action", [None])[0]
             n = int(self.headers.get("Content-Length", 0))
-            body = json.loads(self.rfile.read(n)) if n else {}
+            phone = authenticated_phone(self.headers)
+            if not phone:
+                return self._respond(401, {"error": "Please sign in again."})
+            if not 0 < n <= 4500000:
+                return self._respond(400, {"error": "Invalid request size"})
+            body = json.loads(self.rfile.read(n))
+            if body.get("phone", phone) != phone:
+                return self._respond(403, {"error": "Account changed. Refresh the page."})
 
             if action == "ocr_bill":
                 image_b64 = body.get("image", "")
@@ -1105,8 +1113,6 @@ class handler(BaseHTTPRequestHandler):
                 parsed_bill, ocr_error = call_groq_vision(image_b64)
                 if not parsed_bill:
                     resp = {"error": "Could not read the bill — try a clearer photo"}
-                    if ocr_error:
-                        resp["debug"] = ocr_error
                     self._respond(200, resp); return
                 self._respond(200, parsed_bill)
                 return
@@ -1131,7 +1137,6 @@ class handler(BaseHTTPRequestHandler):
                 self._respond(200, {"text": text})
                 return
 
-            phone = body.get("phone", "")
             message = body.get("message", "")
             history = body.get("history", [])
             if not message:
@@ -1139,8 +1144,6 @@ class handler(BaseHTTPRequestHandler):
             _LAST_429_DIAG["info"] = None
             reply, executed = process_message(phone, message, history)
             resp = {"reply": reply, "actions_executed": executed, "success": True}
-            if _LAST_429_DIAG["info"]:
-                resp["debug_429"] = _LAST_429_DIAG["info"]
             self._respond(200, resp)
         except Exception as e:
             print(f"[CHAT] do_POST failed: {e}")
@@ -1154,8 +1157,9 @@ class handler(BaseHTTPRequestHandler):
 
     def _respond(self, status, data):
         origin = self.headers.get("Origin", "") if hasattr(self, "headers") and self.headers else ""
-        allowed = origin if (origin in {"https://heyviya.vercel.app", "http://localhost:5173", "http://localhost:3000", "capacitor://localhost"} or origin.endswith(".vercel.app")) else "https://heyviya.vercel.app"
+        allowed = origin if (origin in {"https://heyviya.vercel.app", "http://localhost:5173", "http://localhost:3000", "capacitor://localhost"}) else "https://heyviya.vercel.app"
         self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", allowed)
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")

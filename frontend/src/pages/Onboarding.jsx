@@ -25,7 +25,7 @@ const stepVariants = {
 }
 
 export default function Onboarding() {
-  const { phone, user } = useApp()
+  const { phone, user, setUser } = useApp()
   const nav = useNavigate()
   const [step, setStep] = useState(0)
   const [form, setForm] = useState({
@@ -38,6 +38,7 @@ export default function Onboarding() {
     smsAccess: false,
     whatsappConnected: false,
   })
+  const [failure, setFailure] = useState('')
   const [saving, setSaving] = useState(false)
   const [errors, setErrors] = useState({})
   const [customGoalInput, setCustomGoalInput] = useState('')
@@ -76,16 +77,12 @@ export default function Onboarding() {
     const errs = {}
     if (step === 1) {
       if (!form.name.trim()) errs.name = 'Name is required'
-      if (!form.age) errs.age = 'Age is required'
-      else if (Number(form.age) < 10 || Number(form.age) > 120) errs.age = 'Enter a valid age'
+      if (form.age && (Number(form.age) < 10 || Number(form.age) > 120)) errs.age = 'Enter a valid age'
     }
     if (step === 2) {
-      if (!form.income) errs.income = 'Income is required'
-      else if (Number(form.income) <= 0) errs.income = 'Enter a valid income'
+      if (form.income && Number(form.income) < 0) errs.income = 'Enter a valid income'
     }
-    if (step === 3) {
-      if (form.goals.length === 0 && form.customGoals.length === 0) errs.goals = 'Select or add at least one goal'
-    }
+
     // Steps 4 (SMS) and 5 (WhatsApp) are optional — no validation needed
     setErrors(errs)
     return Object.keys(errs).length === 0
@@ -97,10 +94,12 @@ export default function Onboarding() {
       return
     }
     if (!validate()) return
+    if (step === 3) return setStep(STEPS.length - 1)
     if (step < STEPS.length - 1) setStep(step + 1)
   }
 
   function prev() {
+    if (step === STEPS.length - 1) return setStep(3)
     if (step > 0) setStep(step - 1)
   }
 
@@ -113,13 +112,16 @@ export default function Onboarding() {
   async function finish() {
     setSaving(true)
     try {
-      await api.updateUser(phone, {
+      const saved = await api.updateUser(phone, {
         name: form.name.trim() || 'User',
         age: Number(form.age) || null,
         monthly_income: Number(form.income) || 0,
         onboarding_complete: true,
       })
 
+      if (!saved) throw new Error()
+      setUser(saved)
+      const existing = new Set((await api.getGoals(phone)).map(g => g.name))
       // Create goal entries — each with a real, distinct default due date
       // based on how far out that kind of goal realistically is, not left blank
       const targets = {
@@ -143,18 +145,20 @@ export default function Onboarding() {
       }
       for (const goalId of form.goals) {
         const g = GOALS.find(x => x.id === goalId)
-        if (g) {
-          await api.addGoal(phone, g.label, g.emoji, targets[goalId] || 100000, deadlineIn(monthsOut[goalId] || 12))
+        if (g && !existing.has(g.label)) {
+          if (!await api.addGoal(phone, g.label, g.emoji, targets[goalId] || 100000, deadlineIn(monthsOut[goalId] || 12))) throw new Error()
         }
       }
       for (const cg of form.customGoals) {
-        await api.addGoal(phone, cg.label, cg.emoji, cg.target, deadlineIn(12))
+        if (!existing.has(cg.label) && !await api.addGoal(phone, cg.label, cg.emoji, cg.target, deadlineIn(12))) throw new Error()
       }
     } catch (e) {
-      console.error('Onboarding save error:', e)
+      setFailure('Setup could not finish. Check your connection and retry.')
+      setSaving(false)
+      return
     }
     setSaving(false)
-    nav('/')
+    nav('/expenses?add=1', { replace: true })
   }
 
   const progress = ((step + 1) / STEPS.length) * 100
@@ -395,7 +399,7 @@ export default function Onboarding() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <div className="ob-perm-title">
-                    {form.whatsappConnected ? 'WhatsApp Connected!' : 'Connect Viya on WhatsApp'}
+                    {form.whatsappConnected ? 'WhatsApp opened' : 'Connect Viya on WhatsApp'}
                   </div>
                   <div className="ob-perm-desc">
                     {form.whatsappConnected
@@ -465,7 +469,7 @@ export default function Onboarding() {
               </div>
               <div className="ob-sum-row">
                 <span>WhatsApp</span>
-                <span>{form.whatsappConnected ? 'Connected' : 'Not connected'}</span>
+                <span>{form.whatsappConnected ? 'Opened' : 'Skipped'}</span>
               </div>
             </div>
           </motion.div>
@@ -480,15 +484,16 @@ export default function Onboarding() {
           </button>
         )}
         {step < lastStep && (
+          <>{failure && <span role="alert">{failure}</span>}<button style={{fontSize:13,background:'none',border:0,color:'var(--text)'}} disabled={saving} onClick={finish}>Skip setup</button>
           <button className="btn-primary ob-next" onClick={next}>
             {step === 0 ? 'Get Started' : step === 4 || step === 5 ? (
               (step === 4 && !form.smsAccess) || (step === 5 && !form.whatsappConnected) ? 'Skip' : 'Continue'
             ) : 'Continue'} <ChevronRight size={18} />
-          </button>
+          </button></>
         )}
         {step === lastStep && (
-          <button className="btn-primary ob-next" onClick={finish} disabled={saving}>
-            <Sparkles size={18} /> {saving ? 'Setting up...' : 'Start Using Viya'}
+          <button className="btn-primary ob-next" aria-label={failure || undefined} onClick={finish} disabled={saving}>
+            <Sparkles size={18} /> {saving ? 'Setting up...' : failure || 'Start Using Viya'}
           </button>
         )}
       </div>
