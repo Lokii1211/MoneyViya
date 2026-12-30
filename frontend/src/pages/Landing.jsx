@@ -28,37 +28,37 @@ export default function Landing() {
   }
   return <div className="welcome">
     <header><Link className="viya-brand" to="/"><img src="/logo-192.png" alt=""/>Viya</Link>
-      <nav><a href="#how">How it works</a><a href="#questions">FAQ</a><Link className="login" to="/auth">Sign in <ArrowUpRight size={16}/></Link></nav>
+      <nav><a href="#how">How it works</a><a href="#questions">FAQ</a><Link className="viya-login" to="/auth">Sign in <ArrowUpRight size={16}/></Link></nav>
     </header>
     <main id="main-content">
-      <section className="first">
-        <div className="pitch">
-          <span className="eyebrow">Personal finance for India</span>
+      <section className="viya-first">
+        <div className="viya-pitch">
+          <span className="viya-eyebrow">Personal finance for India</span>
           <h1>Where did my<br/><em>money go?</em></h1>
           <p>Tell Viya what you spent in English, Hindi or Tanglish. See what’s left in your daily budget and how much you’ve spent this month.</p>
-          <Link className="start" to="/auth?mode=register">Start tracking free <ArrowRight size={20}/></Link>
+          <Link className="viya-start" to="/auth?mode=register">Start tracking free <ArrowRight size={20}/></Link>
           <small>No bank connection or card needed.</small>
           <p style={{marginTop:16,fontSize:15}}><a style={{textDecoration:"underline",fontWeight:600}} href="/daily-budget-calculator.html">Calculate your daily budget without signing up →</a></p>
         </div>
-        <div className="try" id="demo">
-          <div className="sheet">
-            <div className="demo-head"><strong>Try a sample day</strong><span>Demo only</span></div>
-            <div className="balance">
+        <div className="viya-try" id="demo">
+          <div className="viya-sheet">
+            <div className="viya-demo-head"><strong>Try a sample day</strong><span>Demo only</span></div>
+            <div className="viya-balance">
               <span>Left today</span>
               <strong aria-live="polite">{formatINR(500 - spent)}</strong>
-              <div className="rail"><i style={{width: spent / 5 + '%'}}/></div>
-              <div className="meta"><span>{formatINR(spent)} spent</span><span>₹500 budget</span></div>
+              <div className="viya-rail"><i style={{width: spent / 5 + '%'}}/></div>
+              <div className="viya-meta"><span>{formatINR(spent)} spent</span><span>₹500 budget</span></div>
             </div>
-            <div className="purchases">
+            <div className="viya-purchases">
               {ids.length === 0 && <p>Start with a sample purchase below.</p>}
               {ids.map(i => {
                 const { label, amount, icon:Icon } = samples[i]
                 return <div key={i}><span><Icon size={17}/></span>{label}<b>−{formatINR(amount)}</b></div>
               })}
             </div>
-            {!done && <div className="choices">{samples.map(({label}, i) =>
+            {!done && <div className="viya-choices">{samples.map(({label}, i) =>
               <button key={i} disabled={ids.includes(i)} aria-pressed={sample===i} onClick={() => setSample(i)}>{ids.includes(i) && <Check size={13}/>}{label}</button>)}</div>}
-            <button className="add-sample" onClick={record}>
+            <button className="viya-add-sample" onClick={record}>
               {done ? <>Reset demo <RotateCcw size={17}/></> : <>Add “{samples[sample].note}” <ArrowRight size={18}/></>}
             </button>
           </div>

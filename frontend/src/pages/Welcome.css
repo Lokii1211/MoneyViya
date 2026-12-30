@@ -3,42 +3,42 @@
 .welcome header,.welcome main,.welcome footer{width:min(1120px,90%);margin:auto}
 .welcome a{color:inherit;text-decoration:none}
 .welcome a:hover{text-decoration:underline}
-.welcome header,.welcome nav,.welcome footer,.welcome .login,.viya-brand,.welcome .start,.demo-head,.balance .meta,.purchases div,.choices,.choices button,.add-sample{display:flex;align-items:center;gap:14px}
-.welcome header,.demo-head,.balance .meta{justify-content:space-between}
+.welcome header,.welcome nav,.welcome footer,.welcome .viya-login,.viya-brand,.welcome .viya-start,.viya-demo-head,.viya-balance .viya-meta,.viya-purchases div,.viya-choices,.viya-choices button,.viya-add-sample{display:flex;align-items:center;gap:14px}
+.welcome header,.viya-demo-head,.viya-balance .viya-meta{justify-content:space-between}
 .welcome header{height:88px;border-bottom:1px solid #dce6dd}
 .viya-brand{font-size:27px;font-weight:800;letter-spacing:-1px;gap:9px}
 .viya-brand img{width:39px;border-radius:13px}
 .welcome nav{gap:32px;font-size:14px;font-weight:600}
-.welcome .login{border:1px solid #91a89e;padding:9px 18px;border-radius:28px;gap:8px}
-.welcome .first{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;align-items:center;padding:62px 0 80px}
-.welcome .eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--accent);font-size:13px;font-weight:700}
-.welcome .eyebrow:before{content:'';width:30px;height:2px;background:currentColor}
+.welcome .viya-login{border:1px solid #91a89e;padding:9px 18px;border-radius:28px;gap:8px}
+.welcome .viya-first{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;align-items:center;padding:62px 0 80px}
+.welcome .viya-eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--accent);font-size:13px;font-weight:700}
+.welcome .viya-eyebrow:before{content:'';width:30px;height:2px;background:currentColor}
 .welcome h1{font-size:clamp(46px,6.35vw,84px);font-weight:650;line-height:1.06;letter-spacing:-.065em;margin:24px 0 22px;color:var(--ink)}
 .welcome h1 em{font-family:Georgia,serif;font-weight:400;font-size:1.1em;color:var(--accent);letter-spacing:-.055em}
 .welcome p{color:#48655b;line-height:1.65;margin:0}
-.pitch p{font-size:18px;max-width:435px}
-.welcome .start{background:var(--ink);padding:16px 24px;border-radius:32px;color:white;width:max-content;font-weight:650;margin:30px 0 12px}
-.welcome .start:hover,.welcome .add-sample:hover{background:#075c45;text-decoration:none}
+.viya-pitch p{font-size:18px;max-width:435px}
+.welcome .viya-start{background:var(--ink);padding:16px 24px;border-radius:32px;color:white;width:max-content;font-weight:650;margin:30px 0 12px}
+.welcome .viya-start:hover,.welcome .viya-add-sample:hover{background:#075c45;text-decoration:none}
 .welcome small{color:#526b61;font-size:13px}
-.welcome .try{background:radial-gradient(#87b9a780 1px,transparent 1px) 0 0 / 17px 17px,#d8f1df;border-radius:34px;display:grid;place-items:center;padding:38px 18px}
-.welcome .sheet{width:min(100%,365px);background:white;padding:22px;border:1px solid #c1decb;box-shadow:0 22px 46px #074b3321;border-radius:25px}
-.demo-head{margin-bottom:15px}
-.demo-head span{font-size:12px;color:#527061;background:#edf5ee;padding:4px 9px;border-radius:20px}
-.welcome .balance{background:#074934;color:#dbffeb;padding:20px 22px;border-radius:17px;font-size:14px}
-.balance strong{display:block;font-size:44px;color:white;letter-spacing:-2px;line-height:1.2;margin-top:5px;font-variant-numeric:tabular-nums}
-.balance .rail{height:7px;background:#37705e;border-radius:10px;margin:18px 0 8px}
-.balance i{display:block;border-radius:10px;background:#c6f581;height:100%;transition:width .3s}
-.balance .meta{font-size:12px}
-.purchases{min-height:78px;display:grid;align-items:center;padding:9px 0}
-.purchases div{gap:10px;font-size:15px;font-weight:600;padding:6px 0}
-.purchases span{display:grid;place-items:center;background:#fff1d6;color:#814919;border-radius:11px;width:34px;height:34px}
-.purchases b{margin-left:auto}
+.welcome .viya-try{background:radial-gradient(#87b9a780 1px,transparent 1px) 0 0 / 17px 17px,#d8f1df;border-radius:34px;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:38px 18px}
+.welcome .viya-sheet{width:min(100%,365px);background:white;padding:22px;border:1px solid #c1decb;box-shadow:0 22px 46px #074b3321;border-radius:25px}
+.viya-demo-head{margin-bottom:15px}
+.viya-demo-head span{font-size:12px;color:#527061;background:#edf5ee;padding:4px 9px;border-radius:20px}
+.welcome .viya-balance{background:#074934;color:#dbffeb;padding:20px 22px;border-radius:17px;font-size:14px}
+.viya-balance strong{display:block;font-size:44px;color:white;letter-spacing:-2px;line-height:1.2;margin-top:5px;font-variant-numeric:tabular-nums}
+.viya-balance .viya-rail{height:7px;background:#37705e;border-radius:10px;margin:18px 0 8px}
+.viya-balance i{display:block;border-radius:10px;background:#c6f581;height:100%;transition:width .3s}
+.viya-balance .viya-meta{font-size:12px}
+.viya-purchases{min-height:78px;display:grid;align-items:center;padding:9px 0}
+.viya-purchases div{gap:10px;font-size:15px;font-weight:600;padding:6px 0}
+.viya-purchases span{display:grid;place-items:center;background:#fff1d6;color:#814919;border-radius:11px;width:34px;height:34px}
+.viya-purchases b{margin-left:auto}
 .welcome button{font:inherit;cursor:pointer}
-.choices{gap:7px;margin-bottom:14px}
-.choices button{flex:1;justify-content:center;font-size:13px;gap:4px;border-radius:24px;padding:8px 4px;border:1px solid #c7d6cf;color:#224f3e;background:white}
-.choices button[aria-pressed=true]{background:#e3f9dc;border-color:#24835a}
-.choices button:disabled{cursor:default;color:#64776e}
-.welcome .add-sample{font-size:14px;font-weight:600;justify-content:center;gap:8px;width:100%;background:var(--accent);color:white;border:0;border-radius:13px;min-height:50px;padding:10px}
+.viya-choices{gap:7px;margin-bottom:14px}
+.welcome .viya-choices button{flex:1;min-width:0;justify-content:center;font-size:13px;gap:4px;border-radius:24px;padding:8px 4px;border:1px solid #c7d6cf;color:#224f3e;background:white}
+.viya-choices button[aria-pressed=true]{background:#e3f9dc;border-color:#24835a}
+.viya-choices button:disabled{cursor:default;color:#64776e}
+.welcome .viya-add-sample{font-size:14px;font-weight:600;justify-content:center;gap:8px;width:100%;background:var(--accent);color:white;border:0;border-radius:13px;min-height:50px;padding:10px}
 .welcome #how,.welcome #questions,.welcome footer{border-top:1px solid #dce6dd;padding:50px 0}
 .welcome h2{font-size:clamp(28px,3vw,38px);line-height:1.15;letter-spacing:-.04em;color:var(--ink);margin:0}
 .welcome #how>div{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:36px}
@@ -51,9 +51,15 @@
 .welcome footer{font-size:14px;gap:22px}
 .welcome footer strong{margin-right:auto}
 @media(max-width:800px){
-.welcome header{height:68px}.welcome nav a:not(.login){display:none}
-.welcome .first,.welcome #how>div,.welcome #questions{grid-template-columns:1fr;gap:28px}
-.welcome .first{padding:38px 0}.welcome h1{font-size:clamp(42px,11.8vw,70px);margin:14px 0}
-.pitch p{font-size:16px}.welcome .start{margin-top:20px}
-.welcome .try{padding:16px 10px;border-radius:24px}.welcome .sheet{padding:16px}.welcome #how,.welcome #questions,.welcome footer{padding:32px 0}
+.welcome header{height:68px}.welcome nav a:not(.viya-login){display:none}
+.welcome .viya-first,.welcome #how>div,.welcome #questions{grid-template-columns:1fr;gap:28px}
+.welcome .viya-first{padding:38px 0}.welcome h1{font-size:clamp(42px,11.8vw,70px);margin:14px 0}
+.viya-pitch p{font-size:16px}.welcome .viya-start{margin-top:20px}
+.welcome .viya-try{padding:16px 10px;border-radius:24px}.welcome .viya-sheet{padding:16px}.welcome #how,.welcome #questions,.welcome footer{padding:32px 0}
+}
+@media(max-width:380px){
+.welcome footer{gap:12px;flex-wrap:wrap}
+.welcome .viya-sheet{padding:12px}
+.welcome .viya-demo-head{gap:6px;font-size:14px}
+.welcome .viya-choices button{font-size:12px}
 }
