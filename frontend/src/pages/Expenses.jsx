@@ -252,12 +252,12 @@ export default function Expenses() {
             </div>
           </div>
 
-          <div className="home-section">
+          {offset === 0 && !showAdd && !showSMS && !showOCR && <div className="home-section">
             <div className="section-label mb-2">⚡ QUICK ADD EXPENSE</div>
             <div className="pill-bar">
               {QUICK_AMOUNTS.map(a => <button key={a} className="pill-btn" onClick={() => { setType('expense'); setCategory(CATEGORIES[0]); setAmount(String(a)); setShowAdd(true) }}>₹{a}</button>)}
             </div>
-          </div>
+          </div>}
 
           {showOCR && (
             <div className="entry-form mb-16" style={{ borderColor: 'var(--violet)' }}>

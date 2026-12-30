@@ -1,36 +1,16 @@
-# Viya 💚 — AI Second Brain for Money, Health & Life
+# Viya • Track everyday spending in rupees
 
-Viya is an intelligent personal life operating system designed for Indian users. Talk to it in the **web app**, on **Android & iOS**, or directly over **WhatsApp** in natural conversational language — *"spent 500 on food"*, *"had lunch"*, *"gave 20000 to Rahul at 2% interest collect on 5th"*, *"should I do ELSS or PPF for 80C?"* — and Viya automatically logs structured records, sets precision reminders, and provides financial insights grounded in your **real data** and a **curated Indian personal finance knowledge base**.
+**How much is left for today?** [Try a ₹500 sample day](https://heyviya.vercel.app/?utm_source=github&utm_medium=readme#demo) or [calculate a daily limit until payday](https://heyviya.vercel.app/daily-budget-calculator.html?utm_source=github&utm_medium=readme). Both work without an account.
 
-🌐 **Live Web App:** [https://heyviya.vercel.app](https://heyviya.vercel.app)  
-📱 **Mobile:** Android & iOS apps powered by Capacitor (`com.viyanexus.viya`)  
-💬 **WhatsApp:** Meta WhatsApp Cloud API Integration  
+## How to start
 
----
+1. [Create a free account](https://heyviya.vercel.app/auth?mode=register) to keep a ledger. No bank connection is required.
+2. In Money, tap Add and record a purchase. You can also try “Lunch-ku ₹180 spend pannen” in chat. Confirm the amount in Money.
+3. Set your daily limit in Budget. Money and Report use the Indian calendar. Pick a month in Money to export a CSV.
 
-## 🌟 Core Capabilities
+[Privacy](https://heyviya.vercel.app/privacy) · [Help](https://heyviya.vercel.app/help) · [Release and launch plan](docs/Viya-Launch.md)
 
-- **Conversational Natural Language Logging**:
-  - Automatically extracts and logs expenses, income, meals, health vitals (steps, water, sleep, weight), habits, lending/borrowing, bills & EMIs, investments, medicines, and reflective journal entries.
-  - Understands English, Hindi, Tamil, Telugu, Kannada, Malayalam, and code-switched dialects (Hinglish / Tanglish).
-- **Meta WhatsApp Cloud API & WhatsApp OTP Login**:
-  - Chat seamlessly on WhatsApp with instant response times (<3s).
-  - Secure 1-click passwordless login via 6-digit WhatsApp OTP.
-- **Reminders & Due-Date Nudges**:
-  - Scheduled checks every 15 minutes via GitHub Actions & Vercel Cron.
-  - Automated advance nudges (5-minute trailing windows, 3-day advance monthly heads-up, EMI due alerts, and lending collection reminders).
-- **Proactive Daily Briefings**:
-  - Morning WhatsApp brief with yesterday's recap and today's agenda.
-  - Evening check-in personalized to your daily logging activity.
-- **Hybrid RAG & Grounded Financial Advisory**:
-  - Fuses Postgres full-text search (`plfts`) with vector embeddings (`pgvector`) using Reciprocal Rank Fusion (RRF).
-  - Grounded in your real data and an expert-curated Indian financial knowledge base (tax regimes, 80C, SIP compounding, term vs endowment, credit card interest traps).
-- **Receipt OCR & Vision**:
-  - Scans payment receipts and bill photos via Groq LLaMA 4 Scout vision model.
-- **Smart Dashboards**:
-  - Complete financial cockpit: Expenses, Daily/Monthly Budget, Signed Net Worth (Wealth), Debt/Lending tracker, Bills & Subscriptions, Health, Goals, and Habit Streaks.
-
----
+The web app supports phone and password sign-in. The repository also contains mobile builds and provider-dependent integrations. WhatsApp login, bank sync, Gmail and paid subscriptions are unavailable in this release.
 
 ## 🏗️ Architecture & Technology Stack
 
@@ -104,38 +84,19 @@ Groq LLaMA is used strictly for final conversational generation. All knowledge a
 
 ## 🚀 Setup & Local Development
 
-### 1. Database Setup
-1. Create a project at [Supabase](https://supabase.com).
-2. Run `database/00_consolidated_migration.sql` in the Supabase SQL Editor.
+### 1. Database setup
 
-### 2. Environment Variables
-Create a `.env` file in the root or set variables in your Vercel project:
+Use an isolated Supabase project with the current application schema. The consolidated SQL is historical. Verify schema compatibility before applying the incremental releases in database/. Apply 02 and provision the matching server credential fingerprint privately. Verify the API readiness response before enforcing 03. Apply 04 through 06 in order. Never run the historical installer on a live project. See [release notes](docs/Viya-Launch.md).
 
-```env
-# Supabase
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-SUPABASE_URL=https://your-project.supabase.co
-SUPABASE_ANON_KEY=your-anon-key
+### 2. Environment variables
 
-# AI & LLMs
-GROQ_API_KEY=gsk_your_groq_api_key
-OPENAI_API_KEY=sk-your_openai_api_key  # Optional: for vector search (lexical works without it)
-
-# Meta WhatsApp Cloud API
-WHATSAPP_ACCESS_TOKEN=your_meta_system_user_token
-WHATSAPP_PHONE_NUMBER_ID=your_phone_number_id
-WHATSAPP_VERIFY_TOKEN=your_webhook_verify_token
-DEFAULT_COUNTRY_CODE=91
-
-# Security & Cron
-CRON_SECRET=your_secret_bearer_token
-```
+The Python functions read VIYA_DB_URL, VIYA_PUBLISHABLE_KEY, VIYA_SERVER_TOKEN, AUTH_SECRET and CRON_SECRET on the server. Each environment needs independent credentials. Keep production credentials out of preview builds, browser code and version control. Chat requires GROQ_API_KEY. Embeddings optionally use OPENAI_API_KEY.
 
 ### 3. Frontend Web App
 ```bash
 cd frontend
-npm install
+npm ci
+npm test
 npm run dev        # Start local development server (http://localhost:5173)
 npm run build      # Production build
 ```

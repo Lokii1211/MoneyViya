@@ -73,6 +73,14 @@ function PageLoader() {
   return <div className="page"><HomeSkeleton /></div>
 }
 
+function AuthEntry() {
+  // On a successful sign-in Auth chooses the next page. A second redirect here
+  // would override onboarding while the lazy chunk loads.
+  const { isLoggedIn } = useApp()
+  const [alreadySignedIn] = useState(isLoggedIn)
+  return alreadySignedIn ? <Navigate to="/" replace /> : <Auth />
+}
+
 function Protected({ children }) {
   const { isLoggedIn } = useApp()
   return isLoggedIn ? children : <Navigate to="/auth" />
@@ -125,7 +133,7 @@ function AppContent() {
       <OfflineBanner />
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          <Route path="/auth" element={isLoggedIn ? <Navigate to="/" replace /> : <Auth />} />
+          <Route path="/auth" element={<AuthEntry />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/help" element={<Help />} />

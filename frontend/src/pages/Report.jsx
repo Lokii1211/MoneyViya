@@ -67,7 +67,7 @@ export default function Report() {
 
   const isCurrentMonth = monthOffset === 0
   const daysElapsed = isCurrentMonth ? Number(ledgerDate(new Date()).slice(-2)) : dailySpend.length
-  const avgDailySpend = daysElapsed > 0 ? Math.round(expenses / daysElapsed) : 0
+  const avgDailySpend = daysElapsed > 0 ? Math.round(expenses * 100 / daysElapsed) / 100 : 0
   const highestDay = dailySpend.reduce((max, d) => d.amount > max.amount ? d : max, { day: 0, amount: 0 })
 
   const dailyBudget = Number(user?.daily_budget) || 0
@@ -81,7 +81,7 @@ export default function Report() {
 
   const shareReport = () => {
     const name = user?.name || 'User'
-    const text = `${name}'s ${monthLabel} Report\n\nIncome: ${formatINR(income)}\nExpenses: ${formatINR(expenses)}\nSavings: ${formatINR(savings)} (${savingsRate}%)\n\nTop categories:\n${categoryBreakdown.slice(0, 3).map(c => `${getCategoryIcon(c.name)} ${c.name}: ${formatINR(c.amount)}`).join('\n')}\n\nPowered by Viya`
+    const text = `${name}'s ${monthLabel} Report\n\nIncome: ${formatINR(income)}\nExpenses: ${formatINR(expenses)}\nNet logged cash flow: ${formatINR(savings)}\n\nTop categories:\n${categoryBreakdown.slice(0, 3).map(c => `${getCategoryIcon(c.name)} ${c.name}: ${formatINR(c.amount)}`).join('\n')}\n\nPowered by Viya`
     if (navigator.share) navigator.share({ title: 'Monthly Report', text })
     else { navigator.clipboard.writeText(text); toast.show('Report copied!', 'success') }
   }
@@ -151,7 +151,7 @@ export default function Report() {
 
           {/* Savings Banner */}
           <div className="section" style={{ background: 'linear-gradient(135deg, var(--primary-dim), var(--cyan-dim))', border: '1px solid var(--border2)', borderRadius: 16, padding: 20, marginBottom: 16, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 2, fontWeight: 700 }}>NET SAVINGS</div>
+            <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 2, fontWeight: 700 }}>NET LOGGED CASH FLOW</div>
             <div style={{ fontFamily: 'var(--mono)', fontSize: 32, fontWeight: 900, color: savings >= 0 ? 'var(--primary)' : 'var(--cosmos-400)', margin: '6px 0' }}>
               {savings >= 0 ? '+' : ''}{formatINR(savings)}
             </div>
@@ -186,13 +186,13 @@ export default function Report() {
             <div style={{ marginBottom: 16, padding: 16, background: 'var(--bg-secondary)', borderRadius: 14, border: '1px solid var(--border, var(--border-light))' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
                 <Target size={14} color="var(--primary)" />
-                <span style={{ fontSize: 11, color: 'var(--text3)', fontWeight: 700, letterSpacing: 1 }}>BUDGET ADHERENCE</span>
+                <span style={{ fontSize: 11, color: 'var(--text3)', fontWeight: 700, letterSpacing: 1 }}>CURRENT DAILY LIMIT × DAYS ELAPSED</span>
               </div>
               <div style={{ fontSize: 13, color: 'var(--text2)' }}>
                 Spent <strong style={{ color: 'var(--text)' }}>{formatINR(budgetStats.actualTotal)}</strong> of a <strong style={{ color: 'var(--text)' }}>{formatINR(budgetStats.budgetedTotal)}</strong> budget over {budgetStats.totalDays} day{budgetStats.totalDays === 1 ? '' : 's'}.
               </div>
               <div style={{ fontSize: 13, marginTop: 4, color: budgetStats.overBudgetDays === 0 ? 'var(--primary)' : 'var(--cosmos-400)' }}>
-                {budgetStats.overBudgetDays === 0 ? 'Stayed within budget every day' : `Went over budget on ${budgetStats.overBudgetDays} day${budgetStats.overBudgetDays === 1 ? '' : 's'}`}
+                {budgetStats.overBudgetDays === 0 ? 'No recorded spending day exceeded this limit' : `Went over budget on ${budgetStats.overBudgetDays} day${budgetStats.overBudgetDays === 1 ? '' : 's'}`}
               </div>
             </div>
           )}

@@ -31,8 +31,8 @@ export default function Onboarding() {
   const [form, setForm] = useState({
     // Registration already asked for a name — don't make people retype it.
     name: user?.name && user.name !== 'User' ? user.name : '',
-    age: '',
-    income: '',
+    age: user?.age || '',
+    income: user?.monthly_income || '',
     goals: [],
     customGoals: [], // [{ label, emoji, target }]
   })
@@ -178,9 +178,7 @@ export default function Onboarding() {
             </div>
             <h2>Welcome to Viya</h2>
             <p className="ob-sub">
-              Your AI-powered life and wealth partner. Let's set up your
-              profile in just a few steps so Viya can give you personalized
-              advice.
+              Set a savings goal and add your monthly income, or skip setup to log your first expense.
             </p>
           </motion.div>
         )}

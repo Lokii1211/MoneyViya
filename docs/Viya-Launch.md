@@ -1,0 +1,33 @@
+# Viya web launch • 30 December 2026
+
+## Who the first release serves
+
+Start with people paid monthly who know their balance but are unsure how much is available until payday. The first useful result is a daily amount. The second is seeing what remains after today's first purchase. Keep the calculator open without signup. Show the seven-day history once people record expenses.
+
+## Distribution experiments
+
+| Window | Audience and copy | Destination | Decision |
+| --- | --- | --- | --- |
+| Days 1–7 | Tamil-speaking first-job earners. “Salary vara innum 10 naal. ₹6,000 balance. Bills ₹1,500, savings ₹1,000 eduthu vecha, daily evlo spend pannalaam? ₹350. Unga amount pottu paarunga.” | [Calculator](https://heyviya.vercel.app/daily-budget-calculator.html?utm_source=tamil_demo&utm_medium=organic) | Look for a calculator visit followed by registration and a first expense. |
+| Days 8–14 | Students sharing a daily limit. “Lunch ₹180. Bus ₹35. Tea ₹20. How much of ₹500 is left? Try the three taps.” | [Sample day](https://heyviya.vercel.app/?utm_source=student_demo&utm_medium=organic#demo) | Compare first entries against the calculator cohort once attribution is available. |
+| Days 15–30 | Existing users. “How many days did you log last week? Check Home, then export a month from Money.” | [Tracker](https://heyviya.vercel.app/?utm_source=weekly_demo&utm_medium=organic) | Prioritize repeat use before paid traffic. |
+
+Use owned Viya channels and communities that permit product demos. Film the public example with sample data only. Let people choose to share the calculator themselves. Never solicit screenshots of real balances or bank texts. The campaign links label traffic for analysis. They do not establish conversions. Search indexing, social reach and sales are separate outcomes.
+
+## Measuring value
+
+Run [the aggregate query](activation.sql) in a trusted database session. Count an account as activated if it logs an expense within 24 hours of signup. A return means another expense from day 7 to before day 14. Include only fully observed cohorts when calculating week-two retention. Activity counts recorded purchases, not visits or unique verified people. Exclude QA and staff accounts before sharing results. Avoid reporting percentages from tiny samples.
+
+Proposed decision rule for the first 30 new non-test accounts: aim for 15 first expenses within 24 hours. Once 15 activated accounts have two weeks of history, look for at least five returning in week two. If activation is lower, test a one-field expense form. If returns are lower, interview volunteers about missed days and try an optional weekly reminder. Do not start paid acquisition until both signals improve.
+
+## Monetization
+
+Keep manual entry, budget history, CSV, goals and the calculator free. Settings → Plans and pricing tests interest in ₹149/month for recurring-payment detection, customized reports and a weekly review. Survey choices are logged as events. They are neither unique voters nor revenue. Validate the proposed features with repeat users. At ten paying customers the hypothetical gross is ₹1,490/month before tax, refunds, processing, infrastructure, AI and support. No payment collection is enabled. A paid release needs a checkout provider, verified payment notifications, cancellation, refunds and entitlement tests.
+
+## Release checklist and next builds
+
+- Confirm that production readiness succeeds and preview deployments have independent configuration. Check registration, re-login, expenses, monthly totals, previous months, CSV and session retirement on an isolated account.
+- Compare the daily sum and monthly total to a known fixture crossing midnight IST. Keep exact decimal amounts. Check retrying the same save and recording two intentional purchases.
+- Prioritize verified recovery and rate limits, explicit opt-in for shared data, and a consent-based reminder pilot. Test on actual Android and iOS devices before promoting native features.
+- Verify live AI provider availability, timeouts, category mistakes and ambiguous messages with synthetic entries. Do not use financial records in public diagnostics. Independent security review, performance tests under load and backup restoration drills remain separate release work.
+- A rollback must retain the access controls and use a compatible server build. Never reopen public table access to restore an old client.

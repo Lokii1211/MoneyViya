@@ -1,5 +1,5 @@
 import { expect, it, vi, afterEach } from 'vitest'
-import { cleanPhone, ledgerCSV, monthWindow, totals, validAmount } from '../lib/account'
+import { cleanPhone, lastWeek, ledgerCSV, monthWindow, totals, validAmount } from '../lib/account'
 import { api } from '../lib/supabase'
 import { formatPhone } from '../lib/utils'
 
@@ -45,4 +45,14 @@ it('loads every month page and fails visibly on a network error', async () => {
   expect(await api.monthTransactions('9112345678')).toHaveLength(201)
   expect(fetch.mock.calls[1][1].body).toContain('offset=200')
   await expect(api.monthTransactions('9112345678')).rejects.toThrow('offline')
+})
+
+it('summarises seven Indian dates across months, excluding older expenses and income', () => {
+  const t = (created_at, amount=1, type='expense')=>({created_at, amount, type})
+  const r = lastWeek([t('2026-12-25T18:29:59'),t('2026-12-25T18:30:00',2.15),
+    t('2026-12-31T18:30:00',.25), t('2027-01-01T12:00:00',.1),
+    t('2027-01-01T12:01:00',500,'income')],new Date('2027-01-01T12:30:00Z'))
+  expect(r.active).toBe(2)
+  expect(r.spent).toBe(2.50)
+  expect(r.days[6].paise).toBe(35)
 })

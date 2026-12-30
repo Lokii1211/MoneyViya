@@ -1,4 +1,4 @@
-import { totals } from '../lib/account'
+import { totals, ledgerDate, ledgerMonth, ledgerLabel, lastWeek } from '../lib/account'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -8,36 +8,13 @@ import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreeti
 import { t } from '../lib/i18n'
 import { TrendingUp, TrendingDown, Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
 
-const BRIEF_ITEMS_POOL = {
-  morning: [
-    { icon: '\u{1F4B3}', text: 'Review your pending bills before the day starts' },
-    { icon: '\u{1F4AA}', text: 'Morning workout streak — keep it going!' },
-    { icon: '\u{1F4CA}', text: 'Check your weekly spending report' },
-  ],
-  afternoon: [
-    { icon: '\u{1F371}', text: 'Log your lunch expense to stay on budget' },
-    { icon: '\u{1F4C8}', text: '₹100/day saved = ₹36,500/year!' },
-    { icon: '\u{1F4A1}', text: 'Take a 10-min walk — boosts productivity 40%' },
-  ],
-  evening: [
-    { icon: '\u{1F305}', text: 'Log expenses before they slip away' },
-    { icon: '\u{1F3CB}️', text: 'Hit the gym? Log your workout!' },
-    { icon: '\u{1F4D6}', text: '20 mins reading/day = 30 books/year!' },
-  ],
-  night: [
-    { icon: '\u{1F319}', text: 'Review today\'s habits before bed' },
-    { icon: '\u{1F634}', text: 'Good sleep = better financial decisions' },
-    { icon: '\u{1F4DD}', text: 'Journal your wins — even small ones!' },
-  ],
-}
-
 function getPeriod() {
-  const h = new Date().getHours()
+  const h = new Date(Date.now() + 330*60000).getUTCHours()
   if (h < 5) return 'night'; if (h < 12) return 'morning'; if (h < 17) return 'afternoon'; if (h < 21) return 'evening'; return 'night'
 }
 
 function formatDateLine() {
-  return new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric' })
+  return new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric', timeZone:'Asia/Kolkata' })
 }
 
 export default function Home() {
@@ -55,14 +32,20 @@ export default function Home() {
   const period = getPeriod()
   const festival = getCurrentFestival()
 
-  const smsEnabled = localStorage.getItem('mv_sms_enabled') === 'true'
+  const [previous, setPrevious] = useState([])
+  const week = lastWeek([...monthly, ...(previous || [])])
 
   useEffect(() => {
+    let active = true
     if (phone) {
+      const now = new Date()
       Promise.all([
         api.getUser(phone), api.getHabits(phone), api.getCheckins(phone),
-        api.getGoals(phone), api.getBills(phone), api.getUserReminders(phone), api.monthTransactions(phone),
-      ]).then(([d, h, c, g, b, r, entries]) => {
+        api.getGoals(phone), api.getBills(phone), api.getUserReminders(phone), api.monthTransactions(phone, now),
+        Number(ledgerDate(now).slice(-2)) < 7 ? api.monthTransactions(phone, ledgerMonth(-1, now)).catch(()=>null) : [],
+      ]).then(([d, h, c, g, b, r, entries, prior]) => {
+        if (!active) return
+        setPrevious(prior)
         if (!d) throw new Error()
         setMonthly(entries)
         if (d) { setData(d); setUser(({ recent_transactions, ...prev }) => ({ ...prev, name: d.name, daily_budget: d.daily_budget })) }
@@ -70,8 +53,9 @@ export default function Home() {
         if (g) setGoals(g); if (b) setBills(b)
         if (r) setReminders(r)
         setLoading(false)
-      }).catch(() => { setFailed(true); setLoading(false) })
+      }).catch(() => { if (active) { setFailed(true); setLoading(false) } })
     }
+    return () => { active = false }
   }, [phone])
 
   const { income, expense, todaySpent, net: savings } = totals(monthly)
@@ -85,13 +69,14 @@ export default function Home() {
 
   // Reminders due today — same freq/weekday/month_date matching the WhatsApp
   // cron uses server-side, so the brief agrees with what's about to fire.
-  const today = new Date()
-  const todayWeekday = today.toLocaleDateString('en-US', { weekday: 'long' })
-  const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+  const todayKey = ledgerDate(new Date())
+  const today = new Date(todayKey + 'T12:00:00Z')
+  const todayWeekday = today.toLocaleDateString('en-US', { weekday: 'long', timeZone:'UTC' })
+  const lastDayOfMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate()
   const remindersToday = reminders.filter(r => {
     if (!r.enabled) return false
     if (r.freq === 'weekly') return r.weekday === todayWeekday
-    if (r.freq === 'monthly') return Math.min(r.month_date || 1, lastDayOfMonth) === today.getDate()
+    if (r.freq === 'monthly') return Math.min(r.month_date || 1, lastDayOfMonth) === today.getUTCDate()
     if (r.freq === 'once') return r.fire_date === today.toISOString().slice(0, 10)
     return true // daily
   })
@@ -99,8 +84,8 @@ export default function Home() {
   const briefItems = []
   if (moneyLeft < 0) briefItems.push({ icon: '\u{1F534}', text: `Over budget by ₹${Math.abs(moneyLeft)} — review expenses`, to: '/expenses' })
   else if (moneyLeft < 200) briefItems.push({ icon: '⚠️', text: `Only ₹${moneyLeft} left today — spend wisely!`, to: '/expenses' })
-  const overdueBills = bills.filter(b => b.status !== 'paid' && b.due_date && new Date(b.due_date) < Date.now())
-  const dueSoonBills = bills.filter(b => b.status !== 'paid' && b.due_date && !overdueBills.includes(b) && (new Date(b.due_date) - Date.now()) / 86400000 <= 2)
+  const overdueBills = bills.filter(b => b.status !== 'paid' && b.due_date && b.due_date < todayKey)
+  const dueSoonBills = bills.filter(b => b.status !== 'paid' && b.due_date && !overdueBills.includes(b) && b.due_date <= ledgerDate(new Date(Date.now()+2*86400000)))
   const overdueEmis = overdueBills.filter(b => b.bill_type === 'emi')
   const dueSoonEmis = dueSoonBills.filter(b => b.bill_type === 'emi')
   if (overdueEmis.length) briefItems.push({ icon: '\u{1F3E6}', text: `${overdueEmis.length} EMI${overdueEmis.length > 1 ? 's' : ''} overdue — pay now`, to: '/bills' })
@@ -114,8 +99,13 @@ export default function Home() {
     const g = goals.find(g => g.current_amount < g.target_amount)
     if (g) briefItems.push({ icon: '\u{1F3AF}', text: `${g.name}: ₹${Number(g.current_amount)} of ₹${Number(g.target_amount)}`, to: '/goals' })
   }
-  const poolItems = BRIEF_ITEMS_POOL[period]
-  while (briefItems.length < 3) { briefItems.push({ ...poolItems[briefItems.length % poolItems.length], to: '/chat?q=' + encodeURIComponent(poolItems[briefItems.length % poolItems.length].text) }); if (briefItems.length >= 3) break }
+  const emptyBrief = briefItems.length === 0
+  if (emptyBrief) {
+    briefItems.push(monthly.length
+      ? { icon: '📊', text: 'See where this month’s money went', to: '/report' }
+      : { icon: '🧾', text: 'Log your first purchase', to: '/expenses?add=1' })
+    briefItems.push({ icon: '🎯', text: 'Review your daily spending limit', to: '/budget' })
+  }
 
   const actions = [
     { icon: <Plus size={18}/>,        label: 'Add Expense', to: '/expenses?add=1',  color: 'var(--viya-success)' },
@@ -171,25 +161,22 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Connect Bank card — show if no SMS and no bank connected */}
-          {!smsEnabled && (
-            <div className="insight-card" onClick={() => nav('/expenses?add=1')}>
-              <div className="insight-icon">
-                <Link2 size={20} />
+          <section className="card" style={{marginBottom:16}} aria-label="Last seven days of logged expenses">
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+              <div>
+                <strong>{previous && week.active ? formatINR(week.spent) + ' spent in 7 days' : 'Log a purchase'}</strong>
+                <div className="body-s text-secondary">{!previous ? 'Weekly history unavailable' : week.active ? 'Expenses logged on ' + week.active + ' of the last 7 days' : 'Enter an amount or scan a receipt'}</div>
               </div>
-              <div className="insight-text">
-                <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>Log a purchase</div>
-                <div style={{ fontSize: 12, color: 'var(--text2)' }}>Enter an amount or scan a receipt</div>
-              </div>
-              <button
-                className="btn-primary"
-                onClick={(e) => { e.stopPropagation(); nav('/expenses?add=1') }}
-                style={{ padding: '8px 16px', fontSize: 12, borderRadius: 10 }}
-              >
-                Add
-              </button>
+              <button className="btn-primary" style={{padding:'9px 16px'}} onClick={() => nav('/expenses?add=1')}>Add</button>
             </div>
-          )}
+            {previous && week.active > 0 && <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:6,marginTop:14}}>
+              {week.days.map(day => <div key={day.date} title={ledgerLabel(day.date)+' · '+formatINR(day.paise/100)}
+                aria-label={ledgerLabel(day.date)+' · '+formatINR(day.paise/100)} style={{textAlign:'center',fontSize:12}}>
+                <div style={{height:6,borderRadius:6,marginBottom:4,background:day.paise ? 'var(--primary)' : 'var(--border)'}}/>
+                {Number(day.date.slice(-2))}
+              </div>)}
+            </div>}
+          </section>
 
           {/* Festival banner */}
           {festival && (
@@ -211,7 +198,7 @@ export default function Home() {
               </span>
               <button className="brief-viewall" onClick={() => nav('/reminders')}>Reminders {'→'}</button>
             </div>
-            <div className="brief-headline">{briefItems.length} things need you today</div>
+            <div className="brief-headline">{emptyBrief ? 'Things to try' : 'Today’s updates'}</div>
             <div className="brief-list stagger">
               {briefItems.slice(0, 3).map((item, i) => (
                 <div
@@ -256,7 +243,7 @@ export default function Home() {
                 <div className="wealth-income-label">Income logged</div>
               </div>
               <div className="text-right">
-                <span style={{ fontSize: 13, fontWeight: 600, color: budgetPct > 80 ? '#FFB3B3' : '#A7F3D0' }}>{budgetPct}% used</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: budgetPct > 80 ? '#FFB3B3' : '#A7F3D0' }}>{income > 0 ? budgetPct + '% used' : 'No income logged'}</span>
               </div>
             </div>
             <div className="wealth-bar-track">

@@ -61,3 +61,19 @@ export function ledgerLabel(timestamp) {
   return new Date(ledgerDate(timestamp) + 'T12:00:00Z').toLocaleDateString('en-IN',
     { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 }
+
+export function lastWeek(rows, now = new Date()) {
+  const days = Array.from({length:7}, (_, i) => ({
+    date: ledgerDate(new Date(now.getTime() - (6-i)*86400000)), paise: 0,
+  }))
+  const byDate = new Map(days.map(d => [d.date,d]))
+  for (const row of rows) {
+    if (row.type !== 'expense' || !validAmount(row.amount) || !Number.isFinite(Date.parse(row.created_at))) continue
+    const day = byDate.get(ledgerDate(row.created_at))
+    if (day) day.paise += Math.round(Number(row.amount)*100)
+  }
+  return {
+    days, active: days.filter(d=>d.paise>0).length,
+    spent: days.reduce((n,d)=>n+d.paise,0)/100,
+  }
+}
