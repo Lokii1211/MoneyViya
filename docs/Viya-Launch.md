@@ -52,3 +52,16 @@ Recruit 20 volunteers as a buffer. Ask which step was unclear after day one and 
 2. Follow the [listing checklist](../PLAY_STORE_LISTING.md) and [web deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111). Run a small internal test first. Test Android back navigation, small screens, TalkBack, permissions, reminder timing after restart, sign-out cancellation and India midnight rollover.
 3. For personal accounts created after 13 November 2023, [Google’s closed test rules](https://support.google.com/googleplay/android-developer/answer/14151465) require at least 12 testers continuously opted in for 14 days before applying for production access. Confirm account-specific eligibility in Console. Record feedback, changes and testing evidence.
 4. Confirm [payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) before adding a digital subscription. Test purchase, restore, cancellation, grace period, revocation and refunds. Compare net revenue with provider and support costs.
+
+### Local bundle signing
+
+Use a trusted JDK 21 and Python 3.10 or later. Verify the commit in GitHub Actions. Copy the **artifact ZIP digest** from that run and the **upload key certificate** SHA-256 from Play Console. The Play app signing certificate may differ from the upload key. Never put a keystore or its password in the repository, chat, or a build artifact. Run from the repository root with a destination outside the checkout.
+
+```sh
+python3 tools/sign_viya.py "$HOME/Downloads/Viya-Android.zip" \
+  --digest "$GITHUB_ARTIFACT_SHA256" --certificate "$PLAY_UPLOAD_SHA256" \
+  --keystore "$VIYA_UPLOAD_KEYSTORE" --alias "$VIYA_UPLOAD_ALIAS" \
+  --out "$HOME/Downloads/Viya-upload.aab"
+```
+
+Enter the password only at the local JDK prompt. The tool checks the ZIP and internal bundle checksum, reads the workflow package metadata, signs a temporary copy, checks the signature and compares the signer fingerprint before writing a new file. It never uploads the output. Verify the package, version and any warnings in the internal testing track before rollout.
