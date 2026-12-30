@@ -237,7 +237,7 @@ class handler(BaseHTTPRequestHandler):
                 ok, msg, user = verify_otp_handler(phone, otp_code)
                 resp = {"success": ok, "message": msg}
                 if user:
-                    resp.update(user=profile(user), token=_generate_token(phone))
+                    resp.update(user=profile(user), token=_generate_token(phone, user["session_epoch"]))
                 self._respond(200 if ok else 400, resp)
                 return
 

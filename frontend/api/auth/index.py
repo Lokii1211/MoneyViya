@@ -221,9 +221,10 @@ class handler(BaseHTTPRequestHandler):
                 headers={"apikey": SUPABASE_KEY, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""),
                          "Content-Type": "application/json", "Prefer": "return=representation"})
             with urllib.request.urlopen(req, timeout=10) as response:
-                if len(json.loads(response.read())) != 1:
+                changed = json.loads(response.read())
+                if len(changed) != 1:
                     raise RuntimeError()
-            return self._respond(200, {"ok": True})
+            return self._respond(200, {"ok": True, "token": _generate_token(phone, changed[0]["session_epoch"])})
 
         if action == "login":
             phone = _clean_phone(payload.get("phone"))
@@ -234,7 +235,7 @@ class handler(BaseHTTPRequestHandler):
 
             user = _sb_fetch_user(phone)
             if user and not user.get("deleted_at") and matches(user, phone, password):
-                token = _generate_token(phone)
+                token = _generate_token(phone, user["session_epoch"])
                 self._respond(200, {"ok": True, "user": _account.profile(user), "token": token})
                 return
 
@@ -266,7 +267,7 @@ class handler(BaseHTTPRequestHandler):
             }
             created = _sb_create_user(user_data)
             if created:
-                token = _generate_token(phone)
+                token = _generate_token(phone, created["session_epoch"])
                 self._respond(200, {"ok": True, "user": _account.profile(created), "token": token})
                 return
             self._respond(500, {"ok": False, "error": "Could not create user"})

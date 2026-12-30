@@ -1,11 +1,11 @@
-import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate } from '../lib/account'
+import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate, ledgerMonth, ledgerLabel } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
-import { formatINR, useCountUp, getCategoryIcon } from '../lib/utils'
+import { formatINR, getCategoryIcon } from '../lib/utils'
 import { useToast } from '../components/Toast'
-import { Plus, TrendingDown, TrendingUp, Trash2, Camera, X, Check, Sparkles, ArrowLeft } from 'lucide-react'
+import { Plus, TrendingDown, TrendingUp, Trash2, Camera, X, Check, Sparkles, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 
 const CATEGORIES = ['🍔 Food', '🚗 Transport', '🛍️ Shopping', '📱 Bills', '💊 Health', '🎬 Entertainment', '📚 Education', '💳 Other']
 const INCOME_CATS = ['💼 Salary', '🏦 Investment', '💸 Freelance', '🎁 Gift', '📱 Cashback', '💳 Other']
@@ -43,11 +43,15 @@ export default function Expenses() {
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)
+  const [offset, setOffset] = useState(0)
+  const period = offset === 0 ? new Date() : ledgerMonth(offset)
+  const monthLabel = period.toLocaleDateString('en-IN', {month:'short', year:'numeric', timeZone:'Asia/Kolkata'})
+  const requestId = useRef(0)
   const exportCSV = () => {
     const file = new Blob(['\uFEFF', ledgerCSV(txns)], {type: 'text/csv;charset=utf-8'})
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)
-    link.download = 'Viya-' + ledgerDate(new Date()).slice(0, 7) + '.csv'
+    link.download = 'Viya-' + ledgerDate(period).slice(0, 7) + '.csv'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
@@ -65,32 +69,44 @@ export default function Expenses() {
   const [subscriptions, setSubscriptions] = useState([])
 
   const load = async () => {
+    const seq = ++requestId.current
     setLoading(true)
     setFailed(false)
     let t
-    try { t = await api.monthTransactions(phone) }
-    catch { setFailed(true); setLoading(false); return }
+    try { t = await api.monthTransactions(phone, period) }
+    catch { if (seq === requestId.current) { setFailed(true); setLoading(false) }; return }
+    if (seq !== requestId.current) return
     setTxns(t)
     setSubscriptions([])
     if (t && t.length > 10) {
-      const cats = {}
+      const cats = Object.create(null)
       ;(t || []).filter(x => x.type === 'expense').forEach(x => {
-        const k = (x.category || '').split(' ').slice(1).join(' ') || x.category
-        if (!cats[k]) cats[k] = { name: k, icon: (x.category || '').split(' ')[0], count: 0, total: 0 }
+        const k = (x.category || 'Other').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
+        if (!cats[k]) cats[k] = { name: k, icon: txnIcon(x), count: 0, total: 0 }
         cats[k].count++; cats[k].total += Number(x.amount)
       })
       setSubscriptions(Object.values(cats).filter(c => c.count >= 3).sort((a,b) => b.total - a.total).slice(0, 5))
     }
     setLoading(false)
   }
-  useEffect(() => { if (phone) load() }, [phone])
+  useEffect(() => { if (phone) load(); return () => { requestId.current++ } }, [phone, offset])
+
+  const pending = useRef(new Map())
+  async function saveEntry(kind, value, group, memo) {
+    const key = JSON.stringify([kind, Number(value), group, memo])
+    if (!pending.current.has(key)) pending.current.set(key, crypto.randomUUID())
+    const save = kind === 'expense' ? api.addExpense : api.addIncome
+    const row = await save(phone, Number(value), group, memo, pending.current.get(key))
+    if (row) pending.current.delete(key)
+    return row
+  }
 
   const submit = async () => {
     if (lock.current || !validAmount(amount)) return
     lock.current = true
     setSaving(true)
     try {
-    const ok = type === 'expense' ? await api.addExpense(phone, Number(amount), category, note) : await api.addIncome(phone, Number(amount), category, note)
+    const ok = await saveEntry(type, amount, category, note)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     setAmount(''); setNote(''); setShowAdd(false)
     toast.show(type === 'expense' ? 'Expense added!' : 'Income recorded!', 'success'); await load()
@@ -118,7 +134,7 @@ export default function Expenses() {
     setSaving(true)
     try {
     if (!ocrResult) return
-    const ok = ocrResult.type === 'income' ? await api.addIncome(phone, ocrResult.amount, ocrResult.category, ocrResult.description) : await api.addExpense(phone, ocrResult.amount, ocrResult.category, ocrResult.description)
+    const ok = await saveEntry(ocrResult.type, ocrResult.amount, ocrResult.category, ocrResult.description)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     toast.show(`₹${ocrResult.amount} added from bill!`, 'success')
     setOcrResult(null); setShowOCR(false); load()
@@ -133,6 +149,8 @@ export default function Expenses() {
   }
 
   const parseBankSMS = (text) => {
+    if (/\b(?:otp|failed|declined|unsuccessful|pending|due|limit increase)\b/i.test(text)) return null
+    if (!/\b(?:debited|spent|withdrawn|charged|paid|credited|received|deposited|refunded)\b/i.test(text)) return null
     const patterns = [/(?:INR|Rs\.?|₹)\s*([\d,]+\.?\d*)\s*(?:debited|spent|withdrawn)/i, /(?:Rs\.?|₹|INR)\s*([\d,]+\.?\d*)\s*(?:has been|was)?\s*(?:debited|charged|spent)/i, /(?:debited|charged|spent|withdrawn).*?(?:Rs\.?|₹|INR)\s*([\d,]+\.?\d*)/i, /(?:Rs\.?|₹|INR)\s*([\d,]+\.?\d*)/i]
     let amt = 0
     for (const p of patterns) { const m = text.match(p); if (m) { amt = parseFloat(m[1].replace(/,/g, '')); break } }
@@ -148,7 +166,7 @@ export default function Expenses() {
     else if (/recharge|jio|airtel|bsnl/i.test(l)) cat = '📱 Bills'
     else if (/college|school|course|udemy/i.test(l)) cat = '📚 Education'
     const mm = text.match(/(?:at|to|towards|for|@)\s+([A-Za-z][A-Za-z\s]+)/i)
-    return { amount: amt, category: cat, merchant: mm ? mm[1].trim().split(/\s+/).slice(0,3).join(' ') : '', isIncome: /credit|received|deposit|salary|refund/i.test(l) }
+    return { amount: amt, category: cat, merchant: mm ? mm[1].trim().split(/\s+/).slice(0,3).join(' ') : '', isIncome: /\b(?:credited|received|deposited|refunded)\b/i.test(l) }
   }
 
   const handleSMSParse = () => { const r = parseBankSMS(smsText); r ? setSmsResult(r) : toast.show('Could not parse. Try a bank debit SMS.', 'error') }
@@ -158,14 +176,14 @@ export default function Expenses() {
     setSaving(true)
     try {
     if (!smsResult) return
-    const ok = smsResult.isIncome ? await api.addIncome(phone, smsResult.amount, '🏦 Bank Transfer') : await api.addExpense(phone, smsResult.amount, smsResult.category, smsResult.merchant)
+    const ok = await saveEntry(smsResult.isIncome ? 'income' : 'expense', smsResult.amount, smsResult.isIncome ? '🏦 Bank Transfer' : smsResult.category, smsResult.merchant)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     toast.show(`₹${smsResult.amount} auto-detected from SMS!`, 'success')
     setSmsResult(null); setShowSMS(false); setSmsText(''); load()
     } finally { lock.current = false; setSaving(false) }
   }
 
-  const { expense: totalExp, income: totalInc, todaySpent: todayExp } = totals(txns)
+  const { expense: totalExp, income: totalInc, todaySpent: todayExp } = totals(txns, period)
   const dailyBudget = Number(user?.daily_budget) || 1000
   const moneyLeft = Math.round((dailyBudget - todayExp) * 100) / 100
   const animatedMoneyLeft = moneyLeft.toLocaleString('en-IN')
@@ -173,11 +191,11 @@ export default function Expenses() {
   const animatedIncome = totalInc.toLocaleString('en-IN')
 
   const formatDate = (d) => {
-    const dt = new Date(d), today = new Date()
-    if (ledgerDate(dt) === ledgerDate(today)) return 'Today'
+    const today = new Date()
+    if (ledgerDate(d) === ledgerDate(today)) return 'Today'
     const y = new Date(today); y.setDate(y.getDate() - 1)
-    if (ledgerDate(dt) === ledgerDate(y)) return 'Yesterday'
-    return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+    if (ledgerDate(d) === ledgerDate(y)) return 'Yesterday'
+    return ledgerLabel(d)
   }
 
   return (
@@ -189,14 +207,19 @@ export default function Expenses() {
           <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>Money</h2>
         </div>
-        <div className="flex gap-2">
+        {offset === 0 && <div className="flex gap-2">
           <button className="btn-secondary btn-sm ripple" onClick={() => fileRef.current?.click()}><Camera size={15}/> Scan</button>
           <button className="btn-secondary btn-sm ripple" onClick={() => setShowSMS(!showSMS)}>📱 SMS</button>
           <button className="btn-primary btn-sm-primary" onClick={() => setShowAdd(!showAdd)}><Plus size={16}/> Add</button>
-        </div>
+        </div>}
+      </div>
+      <div className="flex items-center" style={{justifyContent:'space-between', marginBottom:12}}>
+        <button className="btn-secondary btn-sm" aria-label="Previous month" disabled={saving || ocrLoading} onClick={() => {setOffset(o=>o-1);setShowSMS(false);setShowOCR(false);setShowAdd(false)}}><ChevronLeft size={18}/></button>
+        <strong aria-live="polite">{monthLabel} · IST</strong>
+        <button className="btn-secondary btn-sm" aria-label="Next month" disabled={offset===0} onClick={() => setOffset(o=>Math.min(0,o+1))}><ChevronRight size={18}/></button>
       </div>
 
-      {failed ? <div role="alert" className="card">Couldn’t load this month. <button className="btn-secondary" onClick={load}>Retry</button></div> : loading && !txns.length ? (
+      {failed ? <div role="alert" className="card">Couldn’t load this month. <button className="btn-secondary" onClick={load}>Retry</button></div> : loading ? (
         <div>
           <div className="skeleton mb-16" style={{ height: 120, borderRadius: 18 }} />
           <div className="stat-grid">
@@ -208,15 +231,15 @@ export default function Expenses() {
       ) : (
         <>
           <div className="flex items-center" style={{justifyContent:'space-between', marginBottom:12}}>
-            <strong>This month · IST</strong>
+            <strong>{txns.length} {txns.length === 1 ? 'entry' : 'entries'}</strong>
             <button className="btn-secondary btn-sm" disabled={!txns.length} onClick={exportCSV}>Export CSV</button>
           </div>
-          <div className="money-left-card">
+          {offset === 0 && <div className="money-left-card">
             <div className="section-label">MONEY LEFT TODAY</div>
             <div className="stat-value num-42" style={{ color: moneyLeft >= 0 ? 'var(--primary)' : 'var(--expense)' }}>₹{animatedMoneyLeft}</div>
             {moneyLeft < 0 && <div className="text-error body-s" style={{ fontWeight: 700, marginTop: 4 }}>⚠️ Over budget by ₹{Math.abs(moneyLeft)}</div>}
             <div className="body-s text-secondary mt-2">Daily budget: ₹{dailyBudget} · Spent: ₹{todayExp}</div>
-          </div>
+          </div>}
 
           <div className="stat-grid">
             <div className="stat-card">
@@ -272,7 +295,7 @@ export default function Expenses() {
                 <span style={{ fontSize: 20 }}>📱</span>
                 <div><div className="form-title">Paste Bank SMS</div><div className="form-subtitle">Auto-detect amount & category</div></div>
               </div>
-              <textarea value={smsText} onChange={e => setSmsText(e.target.value)}
+              <textarea value={smsText} onChange={e => {setSmsText(e.target.value);setSmsResult(null)}}
                 placeholder={'Paste bank SMS here, e.g.:\nINR 450.00 debited from A/c XX1234 to SWIGGY'}
                 className="form-input" style={{ minHeight: 80, resize: 'vertical', fontFamily: 'monospace' }}/>
               {smsResult && (
@@ -294,7 +317,7 @@ export default function Expenses() {
 
           {subscriptions.length > 0 && !showAdd && !showSMS && !showOCR && (
             <div className="home-section">
-              <div className="section-label mb-8">🔄 RECURRING EXPENSES DETECTED</div>
+              <div className="section-label mb-8">🔄 FREQUENT SPENDING CATEGORIES</div>
               <div className="hscroll">
                 {subscriptions.map((s, i) => (
                   <div key={i} className="stat-card sub-card">
@@ -345,7 +368,7 @@ export default function Expenses() {
             <div className="empty-state-card">
               <div className="empty-emoji">💰</div>
               <h3>No entries this month</h3>
-              <p>Tap + to add your first entry!</p>
+              {offset === 0 && <p>Tap + to add your first entry!</p>}
             </div>
           ) : txns.map(t => (
             <div key={t.id} className="txn-item">

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Budget Calculator in Rupees | Viya India</title>
+<meta name="description" content="How much can I spend each day until payday? Use your balance, unpaid bills and savings goal to find a daily limit in ₹. Free, no signup.">
+<link rel="canonical" href="https://heyviya.vercel.app/daily-budget-calculator.html">
+<link rel="icon" href="/logo-192.png">
+<meta property="og:title" content="How much can I spend each day until payday?">
+<meta property="og:description" content="Set aside your bills and savings. See what’s left per day in rupees.">
+<meta property="og:url" content="https://heyviya.vercel.app/daily-budget-calculator.html">
+<meta property="og:image" content="https://heyviya.vercel.app/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"How do I calculate my daily budget?","acceptedAnswer":{"@type":"Answer","text":"Subtract unpaid bills and the savings you want to keep from the money you have now. Divide the rest by the number of days it needs to last. Include today if you still have expenses left."}},{"@type":"Question","name":"How much can I spend if I have ₹6,000 left for 10 days?","acceptedAnswer":{"@type":"Answer","text":"With ₹1,500 in bills and ₹1,000 set aside for savings, you have ₹3,500 left. That works out to ₹350 per day for 10 days."}},{"@type":"Question","name":"Does the calculator store or share my balance?","acceptedAnswer":{"@type":"Answer","text":"The calculation runs in your browser. The share link leaves out every amount you enter. You can use the calculator without creating an account."}}]}</script>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(92%,960px);background:#f9fbf6;color:#0c3329;font:16px/1.55 system-ui,sans-serif}header,form>div,header a{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header{padding:22px 0;border-bottom:1px solid #c2d4c8}img{border-radius:11px}a,button{color:#056448;font-weight:650}a:first-child{font-size:24px;text-decoration:none}button{border:0;padding:6px 0;font:inherit;background:none;text-decoration:underline;cursor:pointer;overflow-wrap:anywhere}
+h1{font-size:clamp(36px,6vw,66px);letter-spacing:-.055em;line-height:1.05;margin:35px 0 8px}h2{letter-spacing:-.035em;margin:0;font-size:22px}p{margin:10px 0 22px}section{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-bottom:34px}form,aside{padding:clamp(18px,3vw,32px);border-radius:24px;background:white;border:1px solid #d4e4d9}
+label{display:block;font-weight:600}input{display:block;width:100%;margin:5px 0 14px;font:inherit;font-variant-numeric:tabular-nums;padding:10px 14px;background:#f9fbf6;border:1px solid #99b4a7;border-radius:10px;color:inherit}aside{background:#0c392e;color:#f6fff5;display:flex;flex-direction:column;justify-content:center}
+output{font-weight:700;font-size:clamp(32px,5vw,58px);letter-spacing:-.05em;color:#b7f2cb;overflow-wrap:anywhere}aside a{display:block;padding:13px 16px;background:#c0fbd7;color:#103329;text-align:center;border-radius:32px;text-decoration:none}aside button{color:white;margin-top:12px}article{padding:22px 0;border-top:1px solid #ccdcd1}article p{max-width:74ch;margin-bottom:0}footer{padding-bottom:36px}
+@media(max-width:680px){section{grid-template-columns:1fr}header{padding:14px 0}h1{margin-top:24px}form>div{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/logo-192.png" alt="" width="36" height="36">Viya</a><a href="/#demo">Try the expense tracker →</a></header>
+<main>
+<h1>Daily budget calculator</h1>
+<p>How much can you spend until payday? Replace the sample amounts with yours. All amounts are in rupees.</p>
+<noscript>Turn on JavaScript for live results or follow the worked example below.</noscript>
+<section aria-label="Plan your spending">
+<form autocomplete="off" onsubmit="return false">
+<label>Money available now (₹)<input inputmode="decimal" id="balance" value="6000"></label>
+<label>Unpaid bills before payday (₹)<input inputmode="decimal" id="bills" value="1500"></label>
+<label>Savings to protect (₹)<input inputmode="decimal" id="savings" value="1000"></label>
+<label>Days to cover, including today<input type="number" min="1" max="366" id="days" value="10"></label>
+<div><button type="button" id="month">Use days left this month (IST)</button><button type="button" id="clear">Clear amounts</button></div>
+</form>
+<aside><h2>Daily spending limit</h2><div aria-live="polite"><output id="daily">₹350</output><p id="note">₹3,500 to spend over 10 days.</p></div>
+<p>Rounded down to the nearest paisa. Use zero for any cost you’ve already subtracted.</p>
+<a href="/auth?mode=register&amp;utm_source=calculator">Track my spending free →</a><button type="button" id="copy">Copy calculator link</button></aside>
+</section>
+<article><h2>How do I calculate my daily budget?</h2><p>Subtract unpaid bills and the savings you want to keep from the money you have now. Divide the rest by the number of days it needs to last. Include today if you still have expenses left.</p></article>
+<article><h2>How much can I spend if I have ₹6,000 left for 10 days?</h2><p>With ₹1,500 in bills and ₹1,000 set aside for savings, you have ₹3,500 left. That works out to ₹350 per day for 10 days.</p></article>
+<article><h2>Does the calculator store or share my balance?</h2><p>The calculation runs in your browser. The share link leaves out every amount you enter. You can use the calculator without creating an account.</p></article>
+</main>
+<footer><a href="/">Viya</a> · <a href="/privacy">Privacy</a> · <a href="/help">Help</a></footer>
+<script type="module" src="/src/calculator.js"></script>
+</body></html>

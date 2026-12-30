@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     target: 'es2020',
+    rollupOptions: { input: ['index.html', 'daily-budget-calculator.html'] },
   },
   server: {
     proxy: {

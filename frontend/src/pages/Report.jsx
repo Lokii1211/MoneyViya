@@ -1,4 +1,4 @@
-import { ledgerDate, totals } from '../lib/account'
+import { ledgerDate, ledgerMonth, ledgerLabel, totals } from '../lib/account'
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -16,11 +16,8 @@ export default function Report() {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [monthOffset, setMonthOffset] = useState(0)
-  const targetMonth = useMemo(() => {
-    const [year, month] = ledgerDate(new Date()).split('-').map(Number)
-    return new Date(Date.UTC(year, month - 1 + monthOffset, 1, 12))
-  }, [monthOffset])
-  const prior = useMemo(() => new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() - 1, 1, 12)), [targetMonth])
+  const targetMonth = useMemo(() => ledgerMonth(monthOffset), [monthOffset])
+  const prior = useMemo(() => ledgerMonth(-1, targetMonth), [targetMonth])
   const monthLabel = targetMonth.toLocaleDateString('en-IN', {month:'long',year:'numeric',timeZone:'Asia/Kolkata'})
   useEffect(() => {
     if (!phone) return
@@ -40,10 +37,10 @@ export default function Report() {
   const incomeChangePct = prevIncome > 0 ? Math.round(((income - prevIncome) / prevIncome) * 100) : null
 
   const categoryBreakdown = useMemo(() => {
-    const map = {}
+    const map = Object.create(null)
     filtered.filter(t => t.type === 'expense').forEach(t => {
       const cat = (t.category || 'Other').replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '')
-      map[cat] = (map[cat] || 0) + Number(t.amount)
+      map[cat] = (Math.round((map[cat] || 0)*100) + Math.round(Number(t.amount)*100)) / 100
     })
     return Object.entries(map).map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount)
   }, [filtered])
@@ -55,13 +52,13 @@ export default function Report() {
   }, [filtered])
 
   const dailySpend = useMemo(() => {
-    const map = {}
+    const map = Object.create(null)
     const year = targetMonth.getUTCFullYear(), month = targetMonth.getUTCMonth()
     const daysInMonth = new Date(year, month + 1, 0).getDate()
     for (let d = 1; d <= daysInMonth; d++) map[d] = 0
     filtered.filter(t => t.type === 'expense').forEach(t => {
       const day = Number(ledgerDate(t.created_at).slice(-2))
-      map[day] = (map[day] || 0) + Number(t.amount)
+      map[day] = (Math.round((map[day] || 0)*100) + Math.round(Number(t.amount)*100)) / 100
     })
     return Object.entries(map).map(([day, amount]) => ({ day: Number(day), amount }))
   }, [filtered, targetMonth])
@@ -246,7 +243,7 @@ export default function Report() {
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{t.description || t.category || 'Expense'}</div>
                       <div style={{ fontSize: 11, color: 'var(--text3, var(--text-tertiary))' }}>
-                        {new Date(t.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                        {ledgerLabel(t.created_at)}
                       </div>
                     </div>
                   </div>

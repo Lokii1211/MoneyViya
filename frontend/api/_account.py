@@ -1,5 +1,7 @@
 """Server-owned account scope for the web client. No arbitrary REST passthrough."""
 import json
+import hashlib
+from urllib.error import HTTPError
 import os
 import re
 from urllib.parse import parse_qsl, urlencode
@@ -71,6 +73,11 @@ def scoped_request(phone, payload):
         if table not in CONFLICT:
             raise ValueError()
         query.append(("on_conflict", CONFLICT[table]))
+    if table == "transactions" and op == "PATCH":
+        raise ValueError()
+    if table == "users" and "daily_budget" in data:
+        if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", str(data["daily_budget"])) or float(data["daily_budget"]) <= 0:
+            raise ValueError()
     if op in ("POST", "UPSERT"):
         if table == "transactions":
             amount = str(data.get("amount", ""))
@@ -78,6 +85,11 @@ def scoped_request(phone, payload):
                 raise ValueError()
             if data.get("type") not in ("income", "expense") or set(data) - {"amount","category","type","description","phone"}:
                 raise ValueError()
+            request_id = payload.get("requestId")
+            if request_id is not None:
+                if not re.fullmatch(r"[a-f0-9-]{36}", request_id):
+                    raise ValueError()
+                data["dedup_hash"] = hashlib.sha256(f"web:{phone}:{request_id}".encode()).hexdigest()
         if family:
             if not re.fullmatch(r"[0-9]{10}", str(data.get("member_phone", ""))):
                 raise ValueError()
@@ -115,7 +127,14 @@ def execute(phone, payload, url, key):
         parent, fk = ("medicines", "medicine_id") if table == "medicine_checkins" else ("habits", "habit_id")
         if not send(parent, "GET", [("id", "eq." + str(data[fk])), ("phone", "eq." + phone), ("select", "id")], {}):
             raise ValueError()
-    rows = send(table, op, query, data)
+    try:
+        rows = send(table, op, query, data)
+    except HTTPError as exc:
+        if exc.code != 409 or table != "transactions" or op != "POST" or not data.get("dedup_hash"):
+            raise
+        rows = send(table, "GET", [("phone", "eq." + phone), ("dedup_hash", "eq." + data["dedup_hash"])], {})
+        if len(rows) != 1 or any(rows[0].get(k) != v for k, v in data.items()):
+            raise ValueError() from None
     if table == "users":
         return [profile(row) for row in rows if not row.get("deleted_at")]
     for row in rows:

@@ -15,6 +15,9 @@ PHONE = "9112345678"
 
 class AccountTests(unittest.TestCase):
     def setUp(self):
+        current = patch.object(_session,"_active_epoch",return_value="fixture-epoch")
+        current.start()
+        self.addCleanup(current.stop)
         for m, key, val in [(auth,"SUPABASE_URL","https://example.invalid"),
                             (auth,"SUPABASE_KEY","dummy"), (auth,"AUTH_SECRET","x"*48),
                             (_session,"AUTH_SECRET","x"*48)]:
@@ -35,7 +38,7 @@ class AccountTests(unittest.TestCase):
     def test_register_login_verify(self):
         account = {}
         def create(data):
-            account.update(data)
+            account.update(data, session_epoch="fixture-epoch")
             return {**account, "mfa_secret":"private", "otp_code":"private"}
         payload = dict(action="register", phone="+91 "+PHONE, name="Fixture", password="fixture-123!")
         with patch.object(auth, "_sb_fetch_user", side_effect=lambda _:account or None), patch.object(auth, "_sb_create_user", side_effect=create):
@@ -61,11 +64,33 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(self.call({"action":"data"})[0],401)
             execute.assert_not_called()
 
+    def test_retired_session_is_rejected(self):
+        old = _session._generate_token(PHONE, "old-epoch")
+        with patch.object(_account, "execute") as execute:
+            self.assertEqual(self.call({"action":"data"}, old)[0],401)
+            execute.assert_not_called()
+
     def test_row_scope_and_identity(self):
         _,_,query,_ = _account.scoped_request(PHONE,dict(op="DELETE",table="transactions",params="id=eq.1"))
         self.assertIn(("phone",f"in.({PHONE},91{PHONE})"),query)
         _,_,_,data = _account.scoped_request(PHONE,dict(op="POST",table="transactions",data=dict(amount=15,type="income")))
         self.assertEqual(data["phone"],PHONE)
+
+    def test_retry_confirms_only_the_same_entry(self):
+        body = dict(op="POST",table="transactions",requestId="a"*36,data=dict(amount=20,type="expense"))
+        _,_,_,saved = _account.scoped_request(PHONE,body)
+        conflict = _account.HTTPError("https://example.invalid",409,"duplicate",{},None)
+        def retry(request,timeout):
+            if request.method == "POST":
+                raise conflict
+            self.assertIn(saved["dedup_hash"],request.full_url)
+            self.assertIn(PHONE,request.full_url)
+            return io.BytesIO(json.dumps([saved]).encode())
+        with patch.object(_account,"urlopen",side_effect=retry):
+            self.assertEqual(_account.execute(PHONE,body,"https://example.invalid","dummy"),[saved])
+            body["data"]["amount"]=21
+            with self.assertRaises(ValueError):
+                _account.execute(PHONE,body,"https://example.invalid","dummy")
 
     def test_invalid_records(self):
         for req in [dict(op="PATCH",table="users",data={"plan":"professional"}),
@@ -76,7 +101,7 @@ class AccountTests(unittest.TestCase):
                 _account.scoped_request(PHONE,req)
 
     def test_ledger_flow(self):
-        token = _session._generate_token(PHONE)
+        token = _session._generate_token(PHONE,"fixture-epoch")
         saved = {"phone":PHONE, "type":"expense","amount":130, "id":"123"}
         def fake(req, timeout):
             self.assertEqual(req.get_header("Apikey"), "dummy")

@@ -1,4 +1,4 @@
-import { ledgerDate, totals } from '../lib/account'
+import { ledgerDate, totals, validAmount } from '../lib/account'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -15,9 +15,10 @@ function suggestDailyBudget({ income, investments, fixedExpenses, familySize, ag
   const targetSavings = income * savingsPct
   const familyBuffer = Math.max(0, (familySize - 1)) * 2000 // rough per-dependent monthly floor
   const availableForSpending = Math.max(0, income - targetSavings - investments - fixedExpenses - familyBuffer)
-  const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate()
+  const [year, month] = ledgerDate(new Date()).split('-').map(Number)
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
   return {
-    daily: Math.round(availableForSpending / daysInMonth),
+    daily: Math.floor(availableForSpending / daysInMonth),
     breakdown: { targetSavings, familyBuffer, availableForSpending, savingsPct },
   }
 }
@@ -77,7 +78,7 @@ const fadeUp = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, 
 const stagger = { animate: { transition: { staggerChildren: 0.06 } } }
 
 export default function Budget() {
-  const { phone } = useApp()
+  const { phone, setUser } = useApp()
   const nav = useNavigate()
   const toast = useToast()
 
@@ -174,6 +175,12 @@ export default function Budget() {
   }
 
   function computeSuggestion() {
+    if (Object.values(suggestForm).some(v => !Number.isFinite(Number(v)) || Number(v)<0) ||
+        !Number.isInteger(Number(suggestForm.familySize)) || Number(suggestForm.familySize)<1) {
+      setSuggestion(null)
+      toast.show('Check your amounts and household size', 'error')
+      return
+    }
     const result = suggestDailyBudget({
       income: monthlyIncome,
       investments: Number(suggestForm.investments) || 0,
@@ -185,12 +192,13 @@ export default function Budget() {
   }
 
   async function saveDailyBudget(amount) {
-    if (!amount || amount <= 0) { toast.show('Enter a valid amount', 'error'); return }
+    if (!validAmount(amount)) { toast.show('Enter a valid amount', 'error'); return }
     setSavingBudget(true)
     const ok = await api.updateUser(phone, { daily_budget: amount })
     setSavingBudget(false)
     if (ok) {
       setDailyBudget(amount)
+      setUser(prev => ({...prev, daily_budget: amount}))
       setShowBudgetModal(false)
       toast.show('Daily budget updated', 'success')
     } else {
@@ -336,8 +344,8 @@ export default function Budget() {
           <div className="dbc-amount">{formatINR(dailyBudget)}</div>
           <div className={`dbc-today ${todaySpent > dailyBudget ? 'over' : ''}`}>
             {todaySpent > dailyBudget
-              ? <><AlertTriangle size={12} /> ₹{Math.round(todaySpent - dailyBudget)} over today</>
-              : `₹${Math.round(dailyBudget - todaySpent)} left today`}
+              ? <><AlertTriangle size={12} /> {formatINR(todaySpent - dailyBudget)} over today</>
+              : `${formatINR(dailyBudget - todaySpent)} left today`}
           </div>
         </div>
         <button className="dbc-edit-btn" onClick={openBudgetModal}>

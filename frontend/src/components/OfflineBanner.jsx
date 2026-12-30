@@ -1,7 +1,7 @@
 /**
  * OfflineBanner — PRD Section 3.5
  * Shows amber banner when user goes offline.
- * "No internet — changes will sync when connected"
+ * "Offline. Reconnect before saving changes."
  */
 import { useState, useEffect } from 'react'
 import { WifiOff, Wifi } from 'lucide-react'
@@ -52,8 +52,8 @@ export default function OfflineBanner() {
       {online ? <Wifi size={14} /> : <WifiOff size={14} />}
       <span style={{ flex: 1 }}>
         {online
-          ? 'Back online — syncing your changes ✓'
-          : 'No internet — changes will sync when connected'}
+          ? 'Back online. Retry any unsaved changes.'
+          : 'Offline. Reconnect before saving changes.'}
       </span>
       {!online && (
         <span style={{ fontSize: 10, opacity: 0.7 }}>

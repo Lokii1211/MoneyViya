@@ -1,4 +1,4 @@
-import { cleanPhone, sessionHeaders, monthWindow, validAmount } from './account'
+import { ledgerDate, cleanPhone, sessionHeaders, monthWindow, validAmount } from './account'
 
 const phoneFilter = phone => 'phone=eq.' + cleanPhone(phone)
 
@@ -14,11 +14,11 @@ async function call(payload, authenticated = true) {
   return body
 }
 
-async function rows(table, op, params = '', data) {
-  return (await call({ action: 'data', table, op, params, data })).rows
+async function rows(table, op, params = '', data, requestId) {
+  return (await call({ action: 'data', table, op, params, data, requestId })).rows
 }
 const query = (table, params) => rows(table, 'GET', params).catch(() => [])
-const insert = (table, data) => rows(table, 'POST', '', data).then(r => r[0]).catch(() => null)
+const insert = (table, data, requestId) => rows(table, 'POST', '', data, requestId).then(r => r[0]).catch(() => null)
 const update = (table, params, data) => rows(table, 'PATCH', params, data).then(r => r[0]).catch(() => null)
 const remove = (table, params) => rows(table, 'DELETE', params).then(r => r.length > 0).catch(() => false)
 const upsert = (table, data) => rows(table, 'UPSERT', '', data).then(r => r[0]).catch(() => null)
@@ -38,8 +38,8 @@ export const api = {
   verifySession: () => call({ action: 'verify_session' }),
   async changePassword(phone, currentPassword, newPassword) {
     try {
-      await call({ action: 'change_password', currentPassword, newPassword })
-      return { success: true }
+      const { token } = await call({ action: 'change_password', currentPassword, newPassword })
+      return { success: true, token }
     } catch (e) { return { success: false, message: e.message } }
   },
   async getUser(phone) {
@@ -68,11 +68,11 @@ export const api = {
     }
     throw new Error('Transaction limit reached')
   },
-  addExpense(phone, amount, category, note) {
-    return validAmount(amount) ? insert('transactions', { phone, type: 'expense', amount, category, description: note || '' }) : null
+  addExpense(phone, amount, category, note, requestId) {
+    return validAmount(amount) ? insert('transactions', { phone, type: 'expense', amount, category, description: note || '' }, requestId) : null
   },
-  addIncome(phone, amount, category, note) {
-    return validAmount(amount) ? insert('transactions', { phone, type: 'income', amount, category, description: note || category }) : null
+  addIncome(phone, amount, category, note, requestId) {
+    return validAmount(amount) ? insert('transactions', { phone, type: 'income', amount, category, description: note || category }, requestId) : null
   },
   deleteTransaction: id => remove('transactions', 'id=eq.' + id),
 
@@ -103,11 +103,11 @@ export const api = {
   },
 
   async getCheckins(phone, date) {
-    const d = date || new Date().toISOString().split('T')[0]
+    const d = date || ledgerDate(new Date())
     return query('habit_checkins', `?${phoneFilter(phone)}&checked_date=eq.${d}&select=*`)
   },
   async checkinHabit(habitId, phone) {
-    const today = new Date().toISOString().split('T')[0]
+    const today = ledgerDate(new Date())
     const existing = await query('habit_checkins', `?habit_id=eq.${habitId}&checked_date=eq.${today}&select=*`)
     if (existing.length) {
       await remove('habit_checkins', `habit_id=eq.${habitId}&checked_date=eq.${today}`)
@@ -130,7 +130,7 @@ export const api = {
     for (let i = 0; i < 60; i++) {
       const d = new Date(today)
       d.setDate(d.getDate() - i)
-      const ds = d.toISOString().split('T')[0]
+      const ds = ledgerDate(d)
       if (checkins.some(c => c.checked_date === ds)) streak++
       else if (i > 0) break
       else continue
@@ -185,32 +185,32 @@ export const api = {
   async sendFriendRequest(ownerPhone, memberPhone) { return insert('family_connections', { owner_phone: ownerPhone, member_phone: memberPhone, relation: 'Friend', connection_type: 'friend', status: 'pending' }) },
 
   async getHealthLog(phone, date) {
-    const d = date || new Date().toISOString().split('T')[0]
+    const d = date || ledgerDate(new Date())
     const logs = await query('health_logs', `?${phoneFilter(phone)}&log_date=eq.${d}&select=*`)
     return logs[0] || null
   },
-  async upsertHealthLog(phone, data) { return upsert('health_logs', { phone, log_date: new Date().toISOString().split('T')[0], ...data }, 'phone,log_date') },
+  async upsertHealthLog(phone, data) { return upsert('health_logs', { phone, log_date: ledgerDate(new Date()), ...data }, 'phone,log_date') },
   async getHealthHistory(phone, days = 30) {
     const since = new Date(Date.now() - days * 86400000).toISOString().split('T')[0]
     return query('health_logs', `?${phoneFilter(phone)}&log_date=gte.${since}&select=*&order=log_date.desc`)
   },
 
   async getMeals(phone, date) {
-    const d = date || new Date().toISOString().split('T')[0]
+    const d = date || ledgerDate(new Date())
     return query('meals', `?${phoneFilter(phone)}&meal_date=eq.${d}&select=*&order=created_at.asc`)
   },
-  async addMeal(phone, data) { return insert('meals', { phone, meal_date: new Date().toISOString().split('T')[0], ...data }) },
+  async addMeal(phone, data) { return insert('meals', { phone, meal_date: ledgerDate(new Date()), ...data }) },
   async deleteMeal(id) { return remove('meals', `id=eq.${id}`) },
 
   async getMedicines(phone) { return query('medicines', `?${phoneFilter(phone)}&active=eq.true&select=*&order=time.asc`) },
   async addMedicine(phone, data) { return insert('medicines', { phone, ...data }) },
   async deleteMedicine(id) { return remove('medicines', `id=eq.${id}`) },
   async getMedicineCheckins(phone, date) {
-    const d = date || new Date().toISOString().split('T')[0]
+    const d = date || ledgerDate(new Date())
     return query('medicine_checkins', `?${phoneFilter(phone)}&checked_date=eq.${d}&select=*`)
   },
   async checkinMedicine(medicineId, phone) {
-    const today = new Date().toISOString().split('T')[0]
+    const today = ledgerDate(new Date())
     return upsert('medicine_checkins', { medicine_id: medicineId, phone, checked_date: today, taken: true }, 'medicine_id,checked_date')
   },
 
@@ -230,11 +230,11 @@ export const api = {
   async markEmailHandled(id) { return update('emails', `id=eq.${id}`, { is_handled: true }) },
 
   async getCalendarEvents(phone, date) {
-    const d = date || new Date().toISOString().split('T')[0]
+    const d = date || ledgerDate(new Date())
     return query('calendar_events', `?${phoneFilter(phone)}&event_date=eq.${d}&select=*&order=start_time.asc`)
   },
   async getUpcomingEvents(phone, days = 7) {
-    const today = new Date().toISOString().split('T')[0]
+    const today = ledgerDate(new Date())
     const end = new Date(Date.now() + days * 86400000).toISOString().split('T')[0]
     return query('calendar_events', `?${phoneFilter(phone)}&event_date=gte.${today}&event_date=lte.${end}&select=*&order=event_date.asc,start_time.asc`)
   },

@@ -31,7 +31,7 @@ function resizeImageToDataUrl(file, maxDim = 160, quality = 0.82) {
 }
 
 export default function Profile() {
-  const { user, phone, logout, setUser, theme, toggleTheme } = useApp()
+  const { user, phone, logout, login, setUser, theme, toggleTheme } = useApp()
   const nav = useNavigate()
   const [stats, setStats] = useState({ income: 0, expenses: 0, habits: 0, goals: 0, streak: 0, chatCount: 0 })
   const [loading, setLoading] = useState(true)
@@ -118,12 +118,13 @@ export default function Profile() {
   async function submitPasswordChange() {
     setPwError('')
     if (!pwForm.current) { setPwError('Enter your current password'); return }
-    if (pwForm.next.length < 6) { setPwError('New password must be at least 6 characters'); return }
+    if (pwForm.next.length < 8) { setPwError('New password must be at least 8 characters'); return }
     if (pwForm.next !== pwForm.confirm) { setPwError('New passwords do not match'); return }
     setPwSaving(true)
     const result = await api.changePassword(phone, pwForm.current, pwForm.next)
     setPwSaving(false)
     if (result.success) {
+      login(phone, result.token, user)
       setShowPasswordModal(false)
       setPwForm({ current: '', next: '', confirm: '' })
       setToast('Password updated!')

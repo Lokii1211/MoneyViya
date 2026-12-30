@@ -3,14 +3,12 @@ import { useState } from 'react'
 import { useDocumentMeta } from '../lib/useDocumentMeta'
 
 const FAQS = [
-  { q: 'How does Viya track my expenses?', a: 'You can add expenses manually in the app, or simply tell Viya in chat — e.g., "spent ₹200 on food" and it auto-logs it. Via WhatsApp, just send your expenses naturally!' },
-  { q: 'Is my financial data safe?', a: 'Absolutely! We use bank-grade encryption (AES-256) and Supabase Row Level Security. Your data is never shared with third parties or advertisers.' },
-  { q: 'How does the streak system work?', a: 'Streaks count consecutive days you complete a habit. If you miss a day, the streak resets. Your best streak is always saved so you can try to beat your record!' },
-  { q: 'Can I use Viya in my language?', a: 'Yes! During onboarding, select your preferred language. Viya supports English, Hindi, Tamil, Telugu, Kannada, and Malayalam. AI responses adapt to your choice.' },
-  { q: 'How do reminders work?', a: 'Set daily, weekly, or monthly reminders in the Reminders page. WhatsApp reminders reach you even with the app closed; keep Viya open in your browser to also get an in-app alert.' },
-  { q: 'What AI model does Viya use?', a: 'Viya uses Groq-powered LLaMA-3.3-70B for intelligent responses. It understands your financial context, habits, and goals to give personalized advice.' },
-  { q: 'Can I delete my account?', a: 'Yes. Go to Privacy & Security → Data Deletion. Contact us and we\'ll permanently delete all your data within 48 hours.' },
-  { q: 'Is Viya free?', a: 'Yes! Viya is completely free. We believe everyone deserves smart financial management tools.' },
+  { q: 'How do I log a purchase?', a: 'Open Money, choose Add and enter the amount and category. In chat, try “Lunch-ku ₹180 spend pannen”. Check Money to confirm the saved amount.' },
+  { q: 'Where does my data go?', a: 'Viya stores entries in Supabase. Chat can send relevant records to an AI provider. See Privacy for details. Keep passwords, OTPs and full card numbers out of messages.' },
+  { q: 'How can I export a month?', a: 'Open Money, use the arrows to choose a month and select Export CSV. Dates use Indian Standard Time.' },
+  { q: 'How do I set a daily limit?', a: 'Use Budget to set a daily amount. Today’s remaining amount is your daily limit minus today’s logged expenses. Income does not increase that limit.' },
+  { q: 'Can I delete my account?', a: 'Sign in, go to Settings, choose Delete Account and confirm with your current password. Export any entries you want to keep first.' },
+  { q: 'What does Viya cost?', a: 'Basic tracking, savings goals and monthly CSV exports are free. The Plus survey does not start a subscription.' },
 ]
 
 export default function Help() {
@@ -18,7 +16,7 @@ export default function Help() {
   const toggle = (id) => setExpanded(expanded === id ? null : id)
   useDocumentMeta({
     title: 'Help & FAQ | Viya',
-    description: 'Answers on how Viya tracks expenses, protects your data, and sends reminders — plus how to reach support.',
+    description: 'Answers on how Viya tracks expenses, protects your data, and exports a month — plus how to reach support.',
     path: '/help',
   })
 
@@ -68,7 +66,7 @@ export default function Help() {
 
       <div style={{textAlign:'center', marginTop:24, padding:16, background:'var(--surface)', borderRadius:14, border:'1px solid var(--border)'}}>
         <div style={{fontSize:14, fontWeight:700, marginBottom:4}}>Still need help?</div>
-        <div style={{fontSize:12, color:'var(--text2)', marginBottom:10}}>Chat with Viya AI — it knows everything about the app!</div>
+        <div style={{fontSize:12, color:'var(--text2)', marginBottom:10}}>Ask Viya about tracking your expenses. Check its answers against Money.</div>
         <a href="/chat?q=help+me+with+the+app" style={{display:'inline-flex', alignItems:'center', gap:6, padding:'10px 20px', background:'var(--primary)', color:'#fff', borderRadius:10, fontWeight:700, fontSize:13, textDecoration:'none'}}>
           <MessageCircle size={14}/> Ask Viya AI
         </a>

@@ -51,3 +51,13 @@ export function ledgerCSV(rows) {
     [ledgerDate(t.created_at), t.type, t.amount, t.category, t.description].map(quote).join(',')
   )].join('\r\n')
 }
+
+export function ledgerMonth(offset, now = new Date()) {
+  const [y, m] = ledgerDate(now).split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1 + offset, 1, 12))
+}
+
+export function ledgerLabel(timestamp) {
+  return new Date(ledgerDate(timestamp) + 'T12:00:00Z').toLocaleDateString('en-IN',
+    { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
+}

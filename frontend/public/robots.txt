@@ -10,6 +10,7 @@
 User-agent: *
 Disallow: /
 Allow: /$
+Allow: /daily-budget-calculator.html
 Allow: /privacy
 Allow: /terms
 Allow: /help

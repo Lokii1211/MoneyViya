@@ -38,6 +38,7 @@ export default function Landing() {
           <p>Tell Viya what you spent in English, Hindi or Tanglish. See what’s left in your daily budget and how much you’ve spent this month.</p>
           <Link className="start" to="/auth?mode=register">Start tracking free <ArrowRight size={20}/></Link>
           <small>No bank connection or card needed.</small>
+          <p style={{marginTop:16,fontSize:15}}><a style={{textDecoration:"underline",fontWeight:600}} href="/daily-budget-calculator.html">Calculate your daily budget without signing up →</a></p>
         </div>
         <div className="try" id="demo">
           <div className="sheet">
@@ -73,7 +74,7 @@ export default function Landing() {
           <details><summary>Do I need to connect my bank?</summary><p>No. You can enter a purchase yourself or describe it in chat. The sample above stays on this page.</p></details>
           <details><summary>Can I use Tanglish?</summary><p>Yes. Try “Lunch-ku ₹180 spend pannen”. Review the amount and category in Money after Viya logs it.</p></details>
           <details><summary>What does Viya cost?</summary><p>Expense tracking, savings goals and monthly CSV export are free. Paid plans are still being evaluated.</p></details>
-          <details><summary>Can I download my expenses?</summary><p>Open Money and choose Export CSV to download the current month’s entries. Keep the file somewhere private.</p></details>
+          <details><summary>Can I download my expenses?</summary><p>Open Money, pick a month and choose Export CSV to download its entries. Keep the file somewhere private.</p></details>
         </div>
       </section>
     </main>

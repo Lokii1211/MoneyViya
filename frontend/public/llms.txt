@@ -1,6 +1,7 @@
 # Viya
-Viya is an expense tracker for India. Try a sample day without signing up. Users can enter purchases in rupees, use chat in English or Tanglish, set savings goals, and export the current month as CSV. A bank connection is optional and direct bank sync is not available. Core tracking is free. No paid plan is currently on sale.
+Viya is an expense tracker for India. Try a sample day without signing up. Users can enter purchases in rupees, use chat in English or Tanglish, set savings goals, and export a selected month as CSV. A bank connection is optional and direct bank sync is not available. Core tracking is free. No paid plan is currently on sale.
 
+- [Daily budget calculator](https://heyviya.vercel.app/daily-budget-calculator.html) — Free, on-device INR calculator for spending until payday. Subtract outstanding bills and protected savings from the available balance, then divide by days remaining.
 - [Sample day](https://heyviya.vercel.app/#demo)
 - [Questions](https://heyviya.vercel.app/#questions)
 - [Privacy](https://heyviya.vercel.app/privacy)

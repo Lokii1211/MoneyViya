@@ -38,37 +38,12 @@
     <meta name="robots" content="index, follow" />
     <title>Viya – Expense tracker and daily budget for India</title>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Viya", "url": "https://heyviya.vercel.app/", "applicationCategory": "FinanceApplication", "operatingSystem": "Web", "description": "Log spending, review a daily budget and export this month\u2019s transactions to CSV.", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}}</script>
-    <style>
-      /* Offline Banner */
-      #offline-banner {
-        position: fixed; top: 0; left: 0; right: 0; z-index: 9998;
-        background: linear-gradient(135deg, #ff5252, #d32f2f);
-        color: #fff; text-align: center; padding: 8px;
-        font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700;
-        transform: translateY(-100%); transition: transform 0.3s ease;
-      }
-      #offline-banner.show { transform: translateY(0); }
-    </style>
   </head>
   <body>
-    <!-- Offline Banner -->
-    <div id="offline-banner">⚡ You're offline — some features may not work</div>
-
     <div id="root"></div>
+    <noscript><h1>Viya expense tracker for India</h1><p>Track purchases, set a daily limit and export monthly transactions in rupees. Enable JavaScript to try a sample day or read the <a href="/daily-budget-calculator.html">daily budget example</a>.</p></noscript>
     <script type="module" src="/src/main.jsx"></script>
     <script>
-      // Offline detection
-      function updateOnline() {
-        const banner = document.getElementById('offline-banner');
-        if (banner) {
-          if (!navigator.onLine) banner.classList.add('show');
-          else banner.classList.remove('show');
-        }
-      }
-      window.addEventListener('online', updateOnline);
-      window.addEventListener('offline', updateOnline);
-      updateOnline();
-
       // Register Service Worker
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {

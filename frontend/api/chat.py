@@ -395,7 +395,9 @@ def get_context(phone, message=None):
             u = rpc_data.get("user") or {}
             m_exp = rpc_data.get("month_expenses", 0) or 0
             m_inc = rpc_data.get("month_income", 0) or 0
-            ctx_parts.append(f"Name: {u.get('name','User')} | Income: ₹{u.get('monthly_income', m_inc):,.0f}/mo | Spent this month: ₹{m_exp:,.0f} | Daily budget: ₹{u.get('daily_budget',1000):,.0f}")
+            ctx_parts.append(f"Name: {u.get('name','User')} | Expected monthly income: ₹{u.get('monthly_income') or 0:,.2f} | Logged income this month: ₹{m_inc:,.2f} | Spent this month: ₹{m_exp:,.2f} | Daily budget: ₹{u.get('daily_budget') or 1000:,.2f}")
+            if "today_expenses" in rpc_data:
+                ctx_parts.append(f"Spent today (IST): ₹{rpc_data['today_expenses']:,.2f}")
 
             txns = rpc_data.get("recent_transactions") or []
             if txns:
@@ -437,11 +439,7 @@ def get_context(phone, message=None):
                 u = users[0]
                 ctx_parts.append(f"Name: {u.get('name','User')} | Income: ₹{u.get('monthly_income',0):,.0f}/mo | Daily budget: ₹{u.get('daily_budget',1000):,.0f}")
 
-            today_exp = sb_get(f"transactions?phone=eq.{short}&type=eq.expense&select=amount&order=created_at.desc&limit=20")
-            today_spent = sum(float(t.get('amount', 0)) for t in today_exp[:10]) if today_exp else 0
-            if today_spent:
-                ctx_parts.append(f"Spent today: ₹{today_spent:,.0f}")
-
+            ctx_parts.append("Complete ledger totals unavailable. Never infer today or month totals from recent entries. Refer to Money.")
             txns = sb_get(f"transactions?phone=eq.{short}&select=id,type,amount,category,description&order=created_at.desc&limit=5")
             if txns:
                 lines = [f"  {t.get('type','')}: ₹{t.get('amount',0)} ({t.get('category','')}) {t.get('description','')}" for t in txns]
@@ -584,7 +582,7 @@ def execute_actions(action_lines, phone):
                 amount = float(parts[1])
                 category = parts[2]
                 note = ":".join(parts[3:])
-                if recent_duplicate("transactions", "phone", short, {"type": "expense", "amount": amount, "category": category}):
+                if recent_duplicate("transactions", "phone", short, {"type": "expense", "amount": amount, "category": category, "description": note}):
                     executed.append({"type": "expense", "amount": amount, "category": category, "note": note, "ok": True, "duplicate": True})
                 else:
                     r = sb_post("transactions", {"phone": short, "type": "expense", "amount": amount, "category": category, "description": note})
