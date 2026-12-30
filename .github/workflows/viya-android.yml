@@ -1,0 +1,66 @@
+name: Viya Android
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/viya-android.yml']
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and test the web bundle
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Generate native project
+        run: |
+          npm install --no-save --no-audit --no-fund @capacitor/cli@8.3.3 typescript@5.9.3
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          python3 scripts/prepare_android.py
+      - name: Compile APK and Android App Bundle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug bundleRelease
+      - name: Inspect install package and release bundle
+        run: |
+          set -eo pipefail
+          mkdir -p ../mobile-output
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../mobile-output/Viya-test.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab ../mobile-output/Viya-unsigned.aab
+          cd ../mobile-output
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify Viya-test.apk
+          "$tools/aapt" dump badging Viya-test.apk > package.txt
+          grep -F "name='com.viyanexus.viya'" package.txt
+          grep -F "targetSdkVersion:'36'" package.txt
+          if grep -Eq 'READ_SMS|RECEIVE_SMS|READ_CONTACTS|ACCESS_FINE_LOCATION|MANAGE_EXTERNAL_STORAGE|SCHEDULE_EXACT_ALARM' package.txt; then exit 1; fi
+          unzip -tq Viya-unsigned.aab
+          unzip -p Viya-unsigned.aab base/assets/public/index.html | grep -q 'Viya'
+          sha256sum Viya-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Viya-Android
+          path: mobile-output/
+          retention-days: 21
+          if-no-files-found: error

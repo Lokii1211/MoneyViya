@@ -1,0 +1,48 @@
+"""Configure a freshly generated Capacitor Android app, never copy signing credentials."""
+from pathlib import Path
+import json
+import re
+import shutil
+
+base = Path(__file__).resolve().parents[1]
+root = base / 'android'
+main = root / 'app/src/main'
+res = main / 'res'
+manifest = main / 'AndroidManifest.xml'
+gradle = root / 'app/build.gradle'
+version = json.loads((base / 'package.json').read_text())['version']
+code = sum(int(n) * weight for n, weight in zip(version.split('.'), [10000, 100, 1]))
+assert "targetSdkVersion = 36" in (root / 'variables.gradle').read_text()
+settings = gradle.read_text()
+assert 'applicationId "com.viyanexus.viya"' in settings
+settings = re.sub(r'versionCode \d+', f'versionCode {code}', settings)
+settings = re.sub(r'versionName "[^"]+"', f'versionName "{version}"', settings)
+gradle.write_text(settings)
+xml = manifest.read_text().replace('android:allowBackup="true"', 'android:allowBackup="false" android:usesCleartextTraffic="false"')
+assert 'allowBackup="false"' in xml
+manifest.write_text(xml)
+# Use the same maskable artwork as the web install. Never package sample branding.
+for folder in res.glob("mipmap-*"):
+    for image in folder.glob("ic_launcher*.png"):
+        shutil.copyfile(base / 'public/logo-maskable-512.png', image)
+for image in res.glob("drawable*/splash.png"):
+    image.unlink()
+(res / "drawable/splash.xml").write_text('''<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@android:color/white"/>
+  <item android:width="96dp" android:height="96dp" android:gravity="center" android:drawable="@mipmap/ic_launcher"/>
+</layer-list>''')
+(res / "drawable/ic_stat_notify.xml").write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <path android:fillColor="#FFFFFFFF" android:pathData="M2,4 L7,4 L12,15 L17,4 L22,4 L14,21 L10,21 Z"/>
+</vector>''')
+for name in ['ic_launcher','ic_launcher_round']:
+    adaptive = res / 'mipmap-anydpi-v26' / (name + '.xml')
+    if adaptive.exists():
+        adaptive.write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/white"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>''')
+plugins = json.loads((main / 'assets/capacitor.plugins.json').read_text())
+names = {p['pkg'] for p in plugins}
+assert '@capacitor/local-notifications' in names and '@capacitor/push-notifications' not in names, names
+print('Prepared', version, code, sorted(names))

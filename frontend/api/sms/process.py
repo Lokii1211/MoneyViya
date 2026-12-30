@@ -163,7 +163,7 @@ class handler(BaseHTTPRequestHandler):
 
     def _respond(self, status, data):
         origin = self.headers.get("Origin", "") if hasattr(self, "headers") and self.headers else ""
-        allowed = origin if (origin in {"https://heyviya.vercel.app", "http://localhost:5173", "http://localhost:3000", "capacitor://localhost"} or origin.endswith(".vercel.app")) else "https://heyviya.vercel.app"
+        allowed = origin if (origin in {"https://heyviya.vercel.app", "http://localhost:5173", "http://localhost:3000", "https://localhost", "capacitor://localhost"}) else "https://heyviya.vercel.app"
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Access-Control-Allow-Origin", allowed)

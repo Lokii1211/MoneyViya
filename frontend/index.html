@@ -43,15 +43,5 @@
     <div id="root"></div>
     <noscript><h1>Viya expense tracker for India</h1><p>Track purchases, set a daily limit and export monthly transactions in rupees. Enable JavaScript to try a sample day or read the <a href="/daily-budget-calculator.html">daily budget example</a>.</p></noscript>
     <script type="module" src="/src/main.jsx"></script>
-    <script>
-      // Register Service Worker
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => console.log('SW registered:', reg.scope))
-            .catch(err => console.log('SW failed:', err));
-        });
-      }
-    </script>
   </body>
 </html>

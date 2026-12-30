@@ -1,3 +1,4 @@
+import { viyaFetch } from '../lib/platform'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -30,7 +31,7 @@ export default function Auth() {
     e?.preventDefault(); setErr(''); setLoading(true)
     if (phone.length < 10) { setErr('Enter valid 10-digit number'); setLoading(false); return }
     try {
-      const r = await fetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'send_otp',phone,otp})})
+      const r = await viyaFetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'send_otp',phone,otp})})
       const d = await r.json()
       if (d.success) { setStep('otp'); setInfo('OTP sent to your WhatsApp! 📱') }
       else setErr(d.message || 'Failed to send OTP')
@@ -41,7 +42,7 @@ export default function Auth() {
   async function verifyOTP(e) {
     e.preventDefault(); setErr(''); setLoading(true)
     try {
-      const r = await fetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'verify_otp',phone,otp})})
+      const r = await viyaFetch('/api/whatsapp', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'verify_otp',phone,otp})})
       const d = await r.json()
       if (d.success) {
         const user = d.user

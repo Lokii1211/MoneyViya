@@ -1,9 +1,10 @@
+import { viyaFetch } from '../lib/platform'
 import { ledgerDate, cleanPhone, sessionHeaders, monthWindow, validAmount } from './account'
 
 const phoneFilter = phone => 'phone=eq.' + cleanPhone(phone)
 
 async function call(payload, authenticated = true) {
-  const response = await fetch('/api/auth', {
+  const response = await viyaFetch('/api/auth', {
     method: 'POST',
     headers: authenticated ? sessionHeaders() : { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -149,7 +150,7 @@ export const api = {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 25000)
     try {
-      const r = await fetch('/api/chat', {
+      const r = await viyaFetch('/api/chat', {
         method: 'POST',
         headers: sessionHeaders(),
         body: JSON.stringify({ phone, message, history: history.slice(-8) }),

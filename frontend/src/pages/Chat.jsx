@@ -1,3 +1,4 @@
+import { viyaFetch } from '../lib/platform'
 import { sessionHeaders } from '../lib/account'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -285,7 +286,7 @@ export default function Chat() {
       setMessages(prev => [...prev, { role: 'assistant', content: '🔍 Reading your image…', time: new Date().toISOString(), transient: true }])
       try {
         const image = await fileToBase64(file)
-        const resp = await fetch('/api/chat?action=extract_image', {
+        const resp = await viyaFetch('/api/chat?action=extract_image', {
           method: 'POST', headers: sessionHeaders(),
           body: JSON.stringify({ image, phone }),
         })
@@ -303,7 +304,7 @@ export default function Chat() {
       setMessages(prev => [...prev, { role: 'assistant', content: '📄 Reading your PDF…', time: new Date().toISOString(), transient: true }])
       try {
         const pdf = await fileToBase64(file)
-        const resp = await fetch('/api/chat?action=extract_pdf', {
+        const resp = await viyaFetch('/api/chat?action=extract_pdf', {
           method: 'POST', headers: sessionHeaders(),
           body: JSON.stringify({ pdf, phone }),
         })
@@ -545,7 +546,7 @@ export default function Chat() {
               setMessages(prev => [...prev, { role: 'assistant', content: '🔍 Reading your image…', time: new Date().toISOString(), transient: true }])
               try {
                 const image = await fileToBase64(file)
-                const resp = await fetch('/api/chat?action=extract_image', {
+                const resp = await viyaFetch('/api/chat?action=extract_image', {
                   method: 'POST', headers: sessionHeaders(),
                   body: JSON.stringify({ image, phone }),
                 })

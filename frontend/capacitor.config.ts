@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    iosScheme: 'https',
+    iosScheme: 'capacitor',
   },
   plugins: {
     SplashScreen: {
@@ -23,9 +23,6 @@ const config: CapacitorConfig = {
       style: 'dark',
       backgroundColor: '#050508',
     },
-    PushNotifications: {
-      presentationOptions: ['badge', 'sound', 'alert'],
-    },
     Haptics: {},
     LocalNotifications: {
       smallIcon: 'ic_stat_notify',
@@ -37,12 +34,9 @@ const config: CapacitorConfig = {
     },
   },
   android: {
+    includePlugins: ['@capacitor/haptics', '@capacitor/local-notifications', '@capacitor/splash-screen', '@capacitor/status-bar'],
     allowMixedContent: false,
     backgroundColor: '#050508',
-    buildOptions: {
-      keystorePath: undefined,
-      keystoreAlias: undefined,
-    },
   },
   ios: {
     contentInset: 'automatic',
