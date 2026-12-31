@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['frontend/api/**','database/**','tests/load_home.py','.github/workflows/viya-capacity.yml']
+    paths: ['frontend/api/**','database/**','tests/load_home.py','tests/http_capacity.py','.github/workflows/viya-capacity.yml']
 permissions:
   contents: read
 jobs:
@@ -29,3 +29,13 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - run: python tests/load_home.py
+      - name: Run the HTTP journey against isolated PostgREST
+        run: |
+          docker run --rm -d --name viya-rest --network host \
+            -e PGRST_SERVER_HOST=127.0.0.1 -e PGRST_SERVER_PORT=3187 \
+            -e PGRST_DB_URI=postgresql://viya_gateway:ephemeral-only@127.0.0.1:5432/viya_fixture \
+            -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_POOL=15 \
+            postgrest/postgrest:v13.0.4
+          trap 'docker stop viya-rest >/dev/null || true' EXIT
+          curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3187/ >/dev/null
+          python tests/http_capacity.py

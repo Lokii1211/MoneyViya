@@ -30,8 +30,10 @@ COUNT = 1100
 setup = """
 create role anon;
 create role authenticated;
+create role viya_gateway noinherit login password 'ephemeral-only';
+grant anon to viya_gateway;
 create table users(phone text primary key,name text,daily_budget numeric,deleted_at timestamp,session_epoch text);
-create table transactions(id serial primary key,phone text,created_at timestamp,type text,amount numeric,description text,category text);
+create table transactions(id serial primary key,phone text,created_at timestamp default (now() at time zone 'UTC'),type text,amount numeric(16,2),description text,category text,dedup_hash text unique);
 create table habits(id serial primary key,phone text,current_streak int);
 create table habit_checkins(phone text,habit_id int,checked_date date);
 create table goals(id serial primary key,phone text,name text,icon text,current_amount real,target_amount real,deadline text,status text);
@@ -53,6 +55,9 @@ with psycopg.connect(dsn) as conn:
         conn.execute(f'create policy server on {t} for select to anon using ((select viya_private.backend_request()))')
     for name in ['07_daily_checkins.sql','08_home.sql']:
         conn.execute((root/'database'/name).read_text())
+    conn.execute('grant usage on sequence transactions_id_seq to anon')
+    conn.execute('grant insert on transactions to anon')
+    conn.execute('create policy writer on transactions for insert to anon with check ((select viya_private.backend_request()))')
     conn.execute('analyze')
     conn.execute('set local role anon')
     assert not conn.execute('select 1 from users limit 1').fetchone()
