@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { goalPlan, shareInvite, challengeInvite } from '../lib/rhythm'
+import { validAmount, ledgerDate } from '../lib/account'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useApp } from '../lib/store'
@@ -30,33 +32,47 @@ export default function Goals() {
   const [celebration, setCelebration] = useState(null)
   const [editingDeadline, setEditingDeadline] = useState(null) // goal id currently being edited
 
+  const lock = useRef(false)
+  const [failed,setFailed]=useState(false)
   const load = async () => {
-    const g = await api.getGoals(phone)
-    setGoals(g || [])
-    setLoading(false)
+    setFailed(false)
+    try {
+    const g = await api.getGoalHistory(phone)
+    setGoals(g.filter(goal=>['active','achieved'].includes(goal.status)))
+    } catch {setFailed(true)} finally {setLoading(false)}
   }
   useEffect(() => { if (phone) load() }, [phone])
 
   const createGoal = async () => {
-    if (!form.name || !form.target) return
-    await api.addGoal(phone, form.name, form.icon, Number(form.target), form.deadline)
+    if(lock.current)return
+    if (!form.name.trim() || !validAmount(form.target))return showToast('Enter a name and a positive target in rupees.')
+    if(form.deadline && form.deadline<ledgerDate(new Date()))return showToast('Choose today or a later date.')
+    lock.current=true
+    const created=await api.addGoal(phone,form.name.trim(),form.icon,Number(form.target),form.deadline)
+    lock.current=false
+    if(!created)return showToast('Could not confirm creation. Refresh before retrying.')
     setForm({ name: '', icon: '🎯', target: '', deadline: '' }); setShowAdd(false)
     showToast('Goal created! 🎯'); load()
   }
 
   const contribute = async (id) => {
     const amt = Number(addAmt[id])
-    if (!amt || amt <= 0) return
+    if(lock.current)return
+    if(!validAmount(addAmt[id]))return showToast('Enter an amount with up to two decimal places.')
     const goal = goals.find(g => g.id === id)
     const oldPct = goal.target_amount > 0 ? (goal.current_amount / goal.target_amount) * 100 : 0
 
-    await api.addToGoal(id, amt)
+    if(amt>goalPlan(goal).remaining)return showToast('Enter up to '+formatINR(goalPlan(goal).remaining))
+    lock.current=true
+    const updated=await api.addToGoal(id,amt,goal)
+    lock.current=false
+    if(!updated){load();return showToast('Could not confirm the change. Check your total before retrying.')}
     setAddAmt(p => ({ ...p, [id]: '' }))
 
     // Check milestone
-    const newAmt = Number(goal.current_amount) + amt
+    const newAmt = Number(updated.current_amount)
     const newPct = goal.target_amount > 0 ? (newAmt / goal.target_amount) * 100 : 0
-    const milestone = MILESTONES.find(m => oldPct < m.pct && newPct >= m.pct)
+    const milestone = [...MILESTONES].reverse().find(m => oldPct < m.pct && newPct >= m.pct)
 
     if (milestone) {
       setCelebration({ ...milestone, goalName: goal.name, goalIcon: goal.icon })
@@ -84,19 +100,14 @@ export default function Goals() {
   const totalSaved = goals.reduce((s, g) => s + Number(g.current_amount || 0), 0)
   const totalTarget = goals.reduce((s, g) => s + Number(g.target_amount || 0), 0)
 
-  const shareGoal = (g) => {
-    const pct = g.target_amount > 0 ? Math.round((g.current_amount / g.target_amount) * 100) : 0
-    const text = `${g.icon} I've saved ₹${Number(g.current_amount)} towards my "${g.name}" goal (${pct}%)! 🎯\n\nTracking with Viya — my AI money friend 💚\nhttps://heyviya.vercel.app`
-    if (navigator.share) {
-      navigator.share({ title: 'My Savings Goal', text })
-    } else {
-      navigator.clipboard.writeText(text)
-      showToast('Copied to clipboard! 📋')
-    }
+  const shareGoal = async (g) => {
+    const result=await shareInvite({...challengeInvite(),text:'I reached '+goalPlan(g).percent+'% of a goal on Viya. Want to try a seven-day check-in together?'})
+    if(result)showToast(result)
   }
 
   const getNextMilestone = (pct) => MILESTONES.find(m => pct < m.pct) || MILESTONES[MILESTONES.length - 1]
 
+  if(failed)return <div className="page"><p role="alert">Goals unavailable.</p><button className="btn-primary" onClick={load}>Retry</button></div>
   return (
     <div className="page">
       {toast && <div className="toast">{toast}</div>}
@@ -220,8 +231,8 @@ export default function Goals() {
             goals.map(g => {
               const pct = g.target_amount > 0 ? Math.min((g.current_amount / g.target_amount) * 100, 100) : 0
               const nextMs = getNextMilestone(pct)
-              const remaining = Math.max(0, Number(g.target_amount) - Number(g.current_amount))
-              const toNext = Math.max(0, Math.ceil(g.target_amount * (nextMs.pct / 100)) - Number(g.current_amount))
+              const {remaining,perDay,days,percent}=goalPlan(g)
+              const toNext = Math.max(0, (Math.ceil(Math.round(g.target_amount*100)*nextMs.pct/100)-Math.round(g.current_amount*100))/100)
 
               return (
                 <div key={g.id} className="goal-card">
@@ -246,8 +257,8 @@ export default function Goals() {
                       )}
                     </div>
                     <div style={{display:'flex', alignItems:'center', gap:6}}>
-                      <button style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}} onClick={() => shareGoal(g)}><Share2 size={14}/></button>
-                      <div className="goal-pct">{Math.round(pct)}%</div>
+                      <button style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}} aria-label="Share percentage only" onClick={() => shareGoal(g)}><Share2 size={14}/></button>
+                      <div className="goal-pct">{percent}%</div>
                     </div>
                   </div>
 
@@ -296,7 +307,9 @@ export default function Goals() {
                     </div>
                   )}
 
-                  {/* Next milestone prompt */}
+                  {remaining>0 && perDay!==null && <p className="body-s">{formatINR(perDay)} per day for {days} {days===1?'day':'days'}, including today</p>}
+                  {remaining>0 && days!==null && days<1 && <p>Due date passed. Pick a new date to recalculate.</p>}
+                  {remaining===0 && <p>✓ Goal reached <button className="btn-secondary btn-sm" onClick={()=>{if(window.confirm("Remove completed goal?"))removeGoal(g.id)}}>Remove</button></p>}
                   {pct < 100 && (
                     <div style={{background:'var(--primary-dim)', borderRadius:10, padding:'8px 12px', marginTop:8, display:'flex', alignItems:'center', gap:8, fontSize:12}}>
                       <span>{nextMs.emoji}</span>
@@ -309,13 +322,13 @@ export default function Goals() {
                     </div>
                   )}
 
-                  <div style={{display:'flex', gap:8, marginTop:12, alignItems:'center'}}>
+                  {remaining>0 && <div style={{display:'flex', gap:8, marginTop:12, alignItems:'center'}}>
                     <input className="form-input" type="number" placeholder="₹ amount" style={{flex:1, padding:'8px 12px', fontSize:14}} value={addAmt[g.id] || ''} onChange={e => setAddAmt(p => ({...p, [g.id]: e.target.value}))} />
                     <button className="btn-primary" style={{padding:'8px 18px', fontSize:13, fontWeight:700, whiteSpace:'nowrap'}} onClick={() => contribute(g.id)}>
                       <Plus size={14} style={{marginRight:2}} /> Add Money
                     </button>
-                    <button style={{padding:'8px', background:'var(--red-dim)', border:'1px solid rgba(255,71,87,0.2)', borderRadius:8, color:'var(--red)', cursor:'pointer', flexShrink:0}} onClick={() => removeGoal(g.id)}><Trash2 size={14} /></button>
-                  </div>
+                    <button style={{padding:'8px', background:'var(--red-dim)', border:'1px solid rgba(255,71,87,0.2)', borderRadius:8, color:'var(--red)', cursor:'pointer', flexShrink:0}} aria-label="Remove goal" onClick={() => {if(window.confirm("Remove this savings goal?"))removeGoal(g.id)}}><Trash2 size={14} /></button>
+                  </div>}
                 </div>
               )
             })

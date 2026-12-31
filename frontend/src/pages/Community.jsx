@@ -13,7 +13,7 @@ function Avatar({ value, size = 18 }) {
 
 // Achievement Badges System — derived entirely from real Supabase data
 const BADGES = [
-  { id: 'first_expense', emoji: '🎯', label: 'First Step', desc: 'Logged your first expense', check: (d) => d.totalTxns > 0 },
+  { id: 'first_expense', emoji: '🎯', label: 'First Step', desc: 'Logged your first expense', check: (d) => d.expenses > 0 },
   { id: 'streak_3', emoji: '🎩', label: 'Hat-Trick', desc: '3-day habit streak', check: (d) => d.maxStreak >= 3 },
   { id: 'streak_7', emoji: '🗡️', label: 'Week Warrior', desc: '7-day habit streak', check: (d) => d.maxStreak >= 7 },
   { id: 'streak_14', emoji: '💎', label: 'Two Weeks', desc: '14-day habit streak', check: (d) => d.maxStreak >= 14 },
@@ -30,8 +30,8 @@ const BADGES = [
 function computeBadgeData(habits, goals, txns) {
   const maxStreak = (habits || []).reduce((m, h) => Math.max(m, h.current_streak || 0), 0)
   const totalSaved = (goals || []).reduce((s, g) => s + Number(g.current_amount || 0), 0)
-  const completedGoals = (goals || []).filter(g => g.status === 'completed').length
-  return { maxStreak, totalSaved, completedGoals, totalHabits: (habits || []).length, totalTxns: (txns || []).length }
+  const completedGoals = (goals || []).filter(g => g.status === 'achieved').length
+  return { expenses: txns.filter(t=>t.type==="expense").length, maxStreak, totalSaved, completedGoals, totalHabits: (habits || []).length, totalTxns: (txns || []).length }
 }
 
 export default function Community() {
@@ -48,7 +48,7 @@ export default function Community() {
     setLoading(true)
     try {
       const [habits, goals, txns, sent, received] = await Promise.all([
-        api.getHabits(phone), api.getGoals(phone), api.getTransactions(phone),
+        api.getHabits(phone), api.getGoalHistory(phone), api.getTransactions(phone, 100),
         api.getFamilyConnections(phone), api.getFamilyInvitesReceived(phone),
       ])
 
@@ -82,12 +82,7 @@ export default function Community() {
     setLoading(false)
   }
 
-  const referralCode = 'VIYA' + (phone || '0000').slice(-4)
-  const shareAchievement = (text) => {
-    const msg = `🏆 ${me.name} on Viya: ${text}\n\nJoin me on Viya and start saving! 💚\nhttps://heyviya.vercel.app/?ref=${referralCode}`
-    if (navigator.share) navigator.share({ text: msg })
-    else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`)
-  }
+  const shareAchievement = () => nav('/challenges')
 
   const myEarned = BADGES.filter(b => b.check(me.badgeData))
   const leaderboard = [
@@ -107,7 +102,7 @@ export default function Community() {
           <h2 style={{ fontSize: 20, fontWeight: 800 }}>Community</h2>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button onClick={() => shareAchievement(`saved ₹${me.badgeData.totalSaved || 0} and built a ${me.badgeData.maxStreak || 0}-day streak!`)} className="btn-primary" style={{ padding: '6px 12px', fontSize: 12, borderRadius: 8 }}><Share2 size={14} /> Share</button>
+          <button onClick={() => shareAchievement()} className="btn-primary" style={{ padding: '6px 12px', fontSize: 12, borderRadius: 8 }}><Share2 size={14} /> Challenges</button>
         </div>
       </div>
 
@@ -154,7 +149,7 @@ export default function Community() {
                     : <>Just getting started — log an expense or start a habit to earn your first badge.</>}
                 </div>
                 {p.isMe && top && (
-                  <button style={{ marginTop: 10, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--text3)' }} onClick={() => shareAchievement(`earned the "${top.label}" badge! ${top.emoji}`)}>
+                  <button style={{ marginTop: 10, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: 'var(--text3)' }} onClick={() => shareAchievement()}>
                     <Share2 size={13} /> Share this
                   </button>
                 )}
@@ -215,7 +210,7 @@ export default function Community() {
                   <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>{b.label}</div>
                   <div style={{ fontSize: 10, color: 'var(--text3)' }}>{b.desc}</div>
                   {unlocked && (
-                    <button style={{ marginTop: 8, background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 10, cursor: 'pointer', fontWeight: 700 }} onClick={() => shareAchievement(`earned the "${b.label}" badge! ${b.emoji}`)}>
+                    <button style={{ marginTop: 8, background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 10, cursor: 'pointer', fontWeight: 700 }} onClick={() => shareAchievement()}>
                       Share
                     </button>
                   )}

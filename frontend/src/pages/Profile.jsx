@@ -43,7 +43,6 @@ export default function Profile() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [toast, setToast] = useState('')
   const [showPasswordModal, setShowPasswordModal] = useState(false)
-  const [pwMode, setPwMode] = useState('current') // 'current' or 'otp'
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
   const [pwSaving, setPwSaving] = useState(false)
   const [pwError, setPwError] = useState('')
@@ -584,20 +583,10 @@ export default function Profile() {
                   <button className="modal-close" onClick={() => setShowPasswordModal(false)}><X size={18} /></button>
                 </div>
 
-                <div className="auth-mode-toggle" style={{ marginBottom: 14 }}>
-                  <button className={`mode-btn${pwMode === 'current' ? ' active' : ''}`} onClick={() => { setPwMode('current'); setPwError('') }}>
-                    <Lock size={14} /> Current Password
-                  </button>
-                  <button className={`mode-btn${pwMode === 'otp' ? ' active' : ''}`} onClick={() => { setPwMode('otp'); setPwError('') }}>
-                    <Smartphone size={14} /> WhatsApp OTP <span style={{ opacity: 0.6, fontSize: 10 }}>(soon)</span>
-                  </button>
-                </div>
-
-                {pwMode === 'current' ? (
                   <>
                     <input type="password" className="input-field" placeholder="Current password"
                       value={pwForm.current} onChange={e => setPwForm(f => ({ ...f, current: e.target.value }))} style={{ marginBottom: 8 }} />
-                    <input type="password" className="input-field" placeholder="New password (min 6 chars)"
+                    <input type="password" className="input-field" placeholder="New password (min 8 chars)"
                       value={pwForm.next} onChange={e => setPwForm(f => ({ ...f, next: e.target.value }))} style={{ marginBottom: 8 }} />
                     <input type="password" className="input-field" placeholder="Confirm new password"
                       value={pwForm.confirm} onChange={e => setPwForm(f => ({ ...f, confirm: e.target.value }))} />
@@ -606,11 +595,6 @@ export default function Profile() {
                       {pwSaving ? 'Updating…' : 'Update Password'}
                     </button>
                   </>
-                ) : (
-                  <div className="callout--note" style={{ background: 'var(--surface2)', borderRadius: 10, padding: 14, fontSize: 13, color: 'var(--text2)', lineHeight: 1.6 }}>
-                    Verifying via WhatsApp OTP needs the WhatsApp Business API connected first. Use "Current Password" for now — this option unlocks automatically once that's set up.
-                  </div>
-                )}
               </div>
             </div>
           )}

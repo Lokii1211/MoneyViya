@@ -1,5 +1,6 @@
 import DailyCheck from '../components/DailyCheck'
-import { totals, ledgerDate, ledgerMonth, ledgerLabel, lastWeek } from '../lib/account'
+import { ledgerDate } from '../lib/account'
+import { homeSummary, goalPlan } from '../lib/rhythm'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -27,13 +28,11 @@ export default function Home() {
   const [bills, setBills] = useState([])
   const [reminders, setReminders] = useState([])
   const [failed, setFailed] = useState(false)
-  const [monthly, setMonthly] = useState([])
   const [loading, setLoading] = useState(true)
   const nav = useNavigate()
   const period = getPeriod()
   const festival = getCurrentFestival()
 
-  const [previous, setPrevious] = useState([])
   const [day, setDay] = useState(()=>ledgerDate(new Date()))
   useEffect(()=>{
     const tick = () => setDay(ledgerDate(new Date()))
@@ -41,34 +40,30 @@ export default function Home() {
     window.addEventListener('focus',tick)
     return ()=>{clearInterval(clock); window.removeEventListener('focus',tick)}
   },[])
-  const week = lastWeek([...monthly, ...(previous || [])])
+  const {week,income,expense,todaySpent,savings,hasPurchases}=homeSummary(data)
 
   useEffect(() => {
     let active = true
     if (phone) {
       setLoading(true)
       setFailed(false)
-      const now = new Date()
-      Promise.all([
-        api.getUser(phone), api.getHabits(phone), api.getCheckins(phone),
-        api.getGoals(phone), api.getBills(phone), api.getUserReminders(phone), api.monthTransactions(phone, now),
-        Number(ledgerDate(now).slice(-2)) < 7 ? api.monthTransactions(phone, ledgerMonth(-1, now)).catch(()=>null) : [],
-      ]).then(([d, h, c, g, b, r, entries, prior]) => {
+      api.home().then(d=>{
         if (!active) return
-        setPrevious(prior)
-        if (!d) throw new Error()
-        setMonthly(entries)
-        if (d) { setData(d); setUser(({ recent_transactions, ...prev }) => ({ ...prev, name: d.name, daily_budget: d.daily_budget })) }
-        if (h) setHabits(h); if (c) setCheckins(c)
-        if (g) setGoals(g); if (b) setBills(b)
-        if (r) setReminders(r)
+        if(!d?.routine?.today || !Array.isArray(d.daily))throw new Error()
+        setData(d)
+        setUser(({ recent_transactions, ...prev }) => ({ ...prev, name: d.name, daily_budget: d.daily_budget }))
+        setHabits(d.habits)
+        setCheckins(d.habits.filter(h=>h.done))
+        setGoals(d.goals)
+        setBills(d.bills)
+        setReminders(d.reminders)
         setLoading(false)
       }).catch(() => { if (active) { setFailed(true); setLoading(false) } })
     }
     return () => { active = false }
   }, [phone,day])
 
-  const { income, expense, todaySpent, net: savings } = totals(monthly)
+
   const budget = data?.daily_budget || 1000
   const name = data?.name || user?.name || 'User'
   const moneyLeft = Math.round((budget - todaySpent) * 100) / 100
@@ -77,8 +72,6 @@ export default function Home() {
   const todayDone = checkins.length
   const budgetPct = income > 0 ? Math.round((expense / income) * 100) : 0
 
-  // Reminders due today — same freq/weekday/month_date matching the WhatsApp
-  // cron uses server-side, so the brief agrees with what's about to fire.
   const todayKey = ledgerDate(new Date())
   const today = new Date(todayKey + 'T12:00:00Z')
   const todayWeekday = today.toLocaleDateString('en-US', { weekday: 'long', timeZone:'UTC' })
@@ -111,7 +104,7 @@ export default function Home() {
   }
   const emptyBrief = briefItems.length === 0
   if (emptyBrief) {
-    briefItems.push(monthly.length
+    briefItems.push(hasPurchases
       ? { icon: '📊', text: 'See where this month’s money went', to: '/report' }
       : { icon: '🧾', text: 'Log your first purchase', to: '/expenses?add=1' })
     briefItems.push({ icon: '🎯', text: 'Review your daily spending limit', to: '/budget' })
@@ -171,7 +164,7 @@ export default function Home() {
             </div>
           </div>
 
-          <DailyCheck week={week} available={previous !== null} recent={data?.recent_transactions || []}/>
+          <DailyCheck week={week} available initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
 
           {/* Festival banner */}
           {festival && (
@@ -265,7 +258,7 @@ export default function Home() {
               </div>
               <div className="goal-scroll">
                 {goals.slice(0, 4).map((g, i) => {
-                  const pct = g.target_amount > 0 ? Math.min(Math.round((g.current_amount / g.target_amount) * 100), 100) : 0
+                  const pct = goalPlan(g).percent
                   return (
                     <div key={i} onClick={() => nav('/goals')} className="card goal-scroll-card clickable">
                       <div className="goal-header-row">
@@ -334,7 +327,7 @@ export default function Home() {
                 <button className="link-right" onClick={() => nav('/bills')}>All Bills {'→'}</button>
               </div>
               {unpaidBills.slice(0, 3).map((b, i) => {
-                const daysLeft = b.due_date ? Math.ceil((new Date(b.due_date) - Date.now()) / 86400000) : 99
+                const daysLeft = b.due_date ? (Date.parse(b.due_date)-Date.parse(todayKey))/86400000 : 99
                 const dotColor = daysLeft <= 1 ? 'var(--coral-500)' : daysLeft <= 3 ? 'var(--amber-500)' : 'var(--emerald-500)'
                 return (
                   <div key={b.id || i} onClick={() => nav('/bills')} className="bill-row"
@@ -356,10 +349,6 @@ export default function Home() {
         </>
       )}
     </div>
-    {/* WhatsApp FAB — bottom-left */}
-    <a href="https://wa.me/917305021304?text=Hi" target="_blank" rel="noopener" className="whatsapp-fab" aria-label="Chat on WhatsApp">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-    </a>
     {/* Ask Viya FAB — bottom-right */}
     <button className="viya-fab-fixed" onClick={() => nav('/chat')} aria-label="Ask Viya" title="Ask Viya">
       <MessageCircle size={22} />

@@ -1047,8 +1047,8 @@ body { font-family:var(--font); background:var(--bg); color:var(--text); -webkit
   background:rgba(139,92,246,0.08); border-radius:var(--radius-sm); border:1px dashed rgba(139,92,246,0.2);
   margin-top:16px;
 }
-.ob-whatsapp-icon { color:#25D366; }
-.ob-whatsapp-btn { cursor:pointer; }
+
+
 .ob-wa-icon-wrap {
   width:40px; height:40px; border-radius:50%; background:#25D366;
   display:flex; align-items:center; justify-content:center;
@@ -1056,17 +1056,8 @@ body { font-family:var(--font); background:var(--bg); color:var(--text); -webkit
 }
 
 /* ===== WHATSAPP FAB ===== */
-.whatsapp-fab {
-  position:fixed; bottom:84px; left:max(calc(50% - 195px), 16px); z-index:160;
-  width:56px; height:56px; border-radius:50%;
-  background:linear-gradient(135deg, #25D366, #128C7E);
-  display:flex; align-items:center; justify-content:center;
-  box-shadow:0 4px 20px rgba(37,211,102,0.4), 0 2px 8px rgba(0,0,0,0.2);
-  transition:all 0.3s var(--ease);
-  animation:waPulse 2s ease-in-out infinite;
-  text-decoration:none; color:#fff;
-}
-.whatsapp-fab:hover { transform:scale(1.1); box-shadow:0 6px 28px rgba(37,211,102,0.5); }
+
+
 @keyframes waPulse {
   0%,100% { box-shadow:0 4px 20px rgba(37,211,102,0.4); }
   50% { box-shadow:0 4px 30px rgba(37,211,102,0.6), 0 0 0 8px rgba(37,211,102,0.1); }

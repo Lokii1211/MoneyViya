@@ -30,7 +30,7 @@ export default function Privacy() {
     },
     {
       id: 'whatsapp', icon: <Shield size={20}/>, title: 'WhatsApp Integration',
-      content: "WhatsApp features require separate provider configuration. Meta processes messages you choose to send through WhatsApp.",
+      content: "Coming soon. WhatsApp login, delivery and chat are currently disabled.",
     },
     {
       id: 'delete', icon: <Trash2 size={20}/>, title: 'Data Deletion',

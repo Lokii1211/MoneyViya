@@ -57,7 +57,7 @@ const VARIANTS = {
   reminders: {
     emoji: '⏰',
     title: 'Never miss a thing',
-    subtitle: 'Create your first reminder — Viya will nudge you via WhatsApp',
+    subtitle: 'Add your first reminder to your daily schedule.',
     cta: 'Set Reminder →',
     link: '/reminders',
     color: 'var(--orange)',

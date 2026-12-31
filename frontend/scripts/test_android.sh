@@ -25,18 +25,27 @@ sleep 4
 kill -0 "$pid" || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
 timeout 120 adb wait-for-device || { tail -30 "$RUNNER_TEMP/emulator.log"; exit 1; }
 timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell settings put system screen_off_timeout 600000
 adb shell input keyevent 82
+adb shell wm dismiss-keyguard
 adb install -r ../mobile-output/Viya-test.apk
+# Allow the stock image to finish provisioning before measuring the cold start.
+adb shell cmd package compile -m speed -f com.viyanexus.viya
 adb shell am start -W -n com.viyanexus.viya/.MainActivity
 for attempt in {1..12}; do
   sleep 2
   adb shell uiautomator dump /sdcard/viya.xml >/dev/null || continue
   adb exec-out cat /sdcard/viya.xml > "$RUNNER_TEMP/ui.xml"
+  python3 scripts/android_dialog.py "$RUNNER_TEMP/ui.xml"
   if grep -q 'com.viyanexus.viya' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
     echo 'Android 15 emulator launched the bundled Viya landing screen.'
     exit 0
   fi
 done
 adb logcat -b crash -d | tail -50
-head -c 1500 "$RUNNER_TEMP/ui.xml" || true
+adb logcat -d -s 'Capacitor/Console:E' 'AndroidRuntime:E' | tail -25
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
 exit 1

@@ -181,10 +181,18 @@ class handler(BaseHTTPRequestHandler):
             payload = {}
 
         action = payload.get("action")
-        if action in ("data", "change_password", "verify_session", "plan_vote", "delete_account", "routine"):
+        if action in ("data", "change_password", "verify_session", "plan_vote", "delete_account", "routine", "home"):
             phone = authenticated_phone(self.headers)
             if not phone:
                 return self._respond(401, {"ok": False, "error": "Please sign in again."})
+            if action == "home":
+                req = urllib.request.Request(SUPABASE_URL + "/rest/v1/rpc/viya_home",
+                    data=json.dumps({"p_phone":phone}).encode(), method="POST",
+                    headers={"apikey":SUPABASE_KEY,"x-viya-server":os.environ["VIYA_SERVER_TOKEN"],
+                             "Content-Type":"application/json"})
+                with urllib.request.urlopen(req,timeout=10) as res:
+                    dashboard = json.loads(res.read())
+                return self._respond(200, {"ok":True, "dashboard":dashboard})
             if action in ("routine", "plan_vote"):
                 task = "plan" if action == "plan_vote" else payload.get("task")
                 value = payload.get("choice" if task == "plan" else "value")

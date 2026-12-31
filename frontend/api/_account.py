@@ -48,6 +48,9 @@ def scoped_request(phone, payload):
             if family and key in ("owner_phone", "member_phone"):
                 query.append((key, value))
             continue
+        if table == "goals" and key == "current_amount" and re.fullmatch(r"eq\.[0-9]{1,12}(\.[0-9]{1,2})?",value):
+            query.append((key,value))
+            continue
         if key in FILTERS and re.fullmatch(r"(eq|gte|lt|lte)\..{1,150}", value):
             if key == "id":
                 if not re.fullmatch(r"eq\.[a-zA-Z0-9-]{1,64}", value):
@@ -73,6 +76,12 @@ def scoped_request(phone, payload):
         if table not in CONFLICT:
             raise ValueError()
         query.append(("on_conflict", CONFLICT[table]))
+    if table == "goals" and op in ("PATCH","POST"):
+        for field in ("target_amount","current_amount"):
+            if field in data and not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?",str(data[field])):
+                raise ValueError()
+        if op=="POST" and (float(data.get("target_amount",0))<=0 or not str(data.get("name","")).strip()):
+            raise ValueError()
     if table == "transactions" and op == "PATCH":
         raise ValueError()
     if table == "users" and "daily_budget" in data:

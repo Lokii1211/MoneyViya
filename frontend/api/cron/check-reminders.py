@@ -46,6 +46,10 @@ def pg_in_list(values):
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def _paused_schedule(self):
         """Check and fire due reminders."""
         try:
             import httpx

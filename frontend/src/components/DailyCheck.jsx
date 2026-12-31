@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Bell, Plus, RotateCcw } from 'lucide-react'
 import { api } from '../lib/supabase'
@@ -6,19 +6,18 @@ import { checkinWeek, ledgerLabel } from '../lib/account'
 import { formatINR } from '../lib/utils'
 import { android } from '../lib/platform'
 
-export default function DailyCheck({week, available, recent}) {
+import { challenges } from '../lib/rhythm'
+import './Rhythm.css'
+export default function DailyCheck({week, available, recent, initial, budget}) {
   const nav = useNavigate()
-  const [profile,setProfile] = useState()
+  const [profile,setProfile] = useState(initial)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
   const date = week.days[6].date
   const {days,completed,today} = checkinWeek(week,profile?.noSpend)
   const last = recent.find(t => t.type === 'expense' && Number(t.amount)>0)
-  useEffect(()=>{
-    let alive = true
-    api.routine().then(r=>{if(alive)setProfile(r)}).catch(()=>{if(alive)setError('Could not load your check-ins.')})
-    return ()=>{alive=false}
-  },[date])
+  const targets=challenges(week,profile?.noSpend,budget)
+  const next=targets.find(t=>t.count<t.target) || targets[2]
   async function mark(){
     if(busy) return
     setBusy(true)
@@ -30,7 +29,7 @@ export default function DailyCheck({week, available, recent}) {
     } catch {setError('Check-in not saved. Refresh and try again.')}
     finally {setBusy(false)}
   }
-  return <section className="card" aria-label="Weekly spending and daily check-ins" style={{marginBottom:16}}>
+  return <section className="card rhythm" aria-label="Weekly spending and daily check-ins" style={{marginBottom:16}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
       <div><div className="body-s text-secondary">Last 7 days · IST</div>
         <strong style={{fontSize:20}}>{available ? (week.active || completed ? formatINR(week.spent)+' recorded' : 'Start your week') : 'Log a purchase'}</strong>
@@ -60,6 +59,10 @@ export default function DailyCheck({week, available, recent}) {
       <button className="btn-secondary btn-sm" onClick={()=>nav('/premium')}>Compare weeks →</button>
       {android && <button className="btn-secondary btn-sm" onClick={()=>nav('/notification-settings')}><Bell size={14}/> Reminder</button>}
     </div>
+    <button className="rhythm-link" onClick={()=>nav('/challenges')}>
+      <span>{next.name} · {Math.min(next.count,next.target)}/{next.target}</span>
+      <span>Challenges ↗</span>
+    </button>
     {error && <p role="alert">{error} <button className="btn-secondary btn-sm" onClick={()=>location.reload()}>Refresh</button></p>}
   </section>
 }

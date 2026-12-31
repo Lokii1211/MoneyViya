@@ -88,7 +88,9 @@ function freqBadgeClass(freq) {
    Computed live from budget / habits / bills data, distinct from the
    user-scheduled reminders above. Dismissed per-day via localStorage. */
 
-function todayKey() { return new Date().toISOString().split('T')[0] }
+function todayKey(now=new Date()) {
+  return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-')
+}
 
 function getDismissed() {
   try { return JSON.parse(localStorage.getItem(`mv_alerts_dismissed_${todayKey()}`) || '[]') }
@@ -210,27 +212,24 @@ export default function Reminders() {
       const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
       return Math.min(r.month_date || 1, lastDay) === now.getDate()
     }
-    if (r.freq === 'once') return r.fire_date === now.toISOString().slice(0, 10)
+    if (r.freq === 'once') return r.fire_date === todayKey(now)
     return true // daily
   }
 
-  /* 30-second poll for due in-app notifications — only fires while this
-     tab/PWA is open and running (there is no real background push here),
-     so this is a best-effort convenience layer; WhatsApp is the channel
-     that still works with the app fully closed. */
+  /* Foreground reminder alerts only. */
   useEffect(() => {
     const id = setInterval(() => {
-      if (!reminders.length || Notification.permission !== 'granted') return
+      if (typeof Notification==='undefined' || !reminders.length || Notification.permission !== 'granted') return
       const now = new Date()
-      const todayStr = now.toISOString().slice(0, 10)
+      const todayStr = todayKey(now)
       reminders.filter(r => r.enabled).forEach(r => {
         if (firedTodayRef.current[r.id] === todayStr) return
         if (!isDueToday(r, now)) return
         const [h, m] = (r.time || '09:00').split(':').map(Number)
         const t = new Date(); t.setHours(h, m, 0, 0)
-        if (t - now >= 0 && t - now < 60000) {
-          new Notification(`${r.icon || '⏰'} ${r.title}`, {
-            body: r.description || r.desc || 'Time for your reminder!',
+        if (now - t >= 0 && now - t < 60000) {
+          new Notification('Viya reminder', {
+            body: 'Open Viya to review your reminder.',
             icon: '/logo-192.png', tag: `rc-${r.id}`,
           })
           firedTodayRef.current[r.id] = todayStr
@@ -310,7 +309,7 @@ export default function Reminders() {
   }
 
   const activeCount = reminders.filter(r => r.enabled).length
-  const todayISO = new Date().toISOString().split('T')[0]
+  const todayISO = todayKey()
 
   return (
     <div className="page page-padded">
@@ -478,7 +477,7 @@ export default function Reminders() {
 
                 <div className="rm-wa-hint">
                   <MessageCircle size={10} />
-                  Fires on WhatsApp within ~15 min — even when the app is closed
+                  Check this reminder in Viya. Keep this screen open for browser alerts.
                 </div>
               </div>
             </motion.div>
@@ -526,16 +525,12 @@ export default function Reminders() {
         </div>
         <div className="rm-stats-channels">
           <div className="rm-channel-pill">
-            <MessageCircle size={11} style={{ color: 'var(--primary)' }} />
-            <span>WhatsApp delivery</span>
-          </div>
-          <div className="rm-channel-pill">
             <Smartphone size={11} style={{ color: '#22D3EE' }} />
             <span>In-app alert</span>
           </div>
         </div>
         <p className="rm-stats-sub">
-          Reminders fire on WhatsApp within ~15 min — even when the app is closed.
+          Browser alerts need permission and this page open.
         </p>
       </motion.div>
 
@@ -586,7 +581,7 @@ export default function Reminders() {
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>Enable browser notifications</div>
             <div style={{ fontSize: 12, color: 'var(--text3)', marginTop: 2 }}>
-              Get an alert here while Viya is open — WhatsApp still reaches you when it's closed
+              Get an alert while this page is open.
             </div>
           </div>
           <button
@@ -612,7 +607,7 @@ export default function Reminders() {
           <h3>No reminders yet</h3>
           <p>
             Set reminders for bills, habits, goals, medicines, or anything you want.
-            They fire on WhatsApp — no need to open the app.
+            Review your schedule here each day.
           </p>
           <button className="btn-primary" style={{ margin: '0 auto' }} onClick={() => setShowAdd(true)}>
             <Plus size={15} /> Add Your First Reminder
@@ -646,7 +641,6 @@ export default function Reminders() {
                     {r.enabled && (
                       <div className="rm-item-next">
                         <Clock size={9} /> Next: {nextFire(r)}
-                        <span className="rm-item-wa-dot"><MessageCircle size={9} /> WhatsApp</span>
                       </div>
                     )}
                   </div>

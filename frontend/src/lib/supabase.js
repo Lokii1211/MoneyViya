@@ -35,6 +35,8 @@ async function signIn(action, phone, password, name) {
 export const api = {
   login: (phone, password) => signIn('login', phone, password),
   register: (phone, password, name) => signIn('register', phone, password, name),
+  home: () => call({action:'home'}).then(r=>r.dashboard),
+  getGoalHistory: phone => rows('goals','GET',phoneFilter(phone)+'&order=created_at.desc'),
   routine: (task='read',value,consent=false) => call({action:'routine',task,value,consent}).then(r=>r.state),
   vote: choice => call({action:'plan_vote',choice}),
   verifySession: () => call({ action: 'verify_session' }),
@@ -84,13 +86,16 @@ export const api = {
   },
   async updateGoal(id, data) { return update('goals', `id=eq.${id}`, data) },
   async deleteGoal(id) { return remove('goals', `id=eq.${id}`) },
-  async addToGoal(id, amount) {
-    const goals = await query('goals', `?id=eq.${id}&select=*`)
-    const goal = goals[0]
-    if (!goal) return null
-    const newAmt = Number(goal.current_amount) + Number(amount)
-    const status = newAmt >= Number(goal.target_amount) ? 'completed' : 'active'
-    return update('goals', `id=eq.${id}`, { current_amount: newAmt, status })
+  async addToGoal(id, amount, snapshot) {
+    if(!validAmount(amount))return null
+    const goal=snapshot || (await query('goals','id=eq.'+id))[0]
+    if (!goal || goal.status!=='active') return null
+    const before=Math.round(Number(goal.current_amount)*100)
+    const after=before+Math.round(Number(amount)*100)
+    const target=Math.round(Number(goal.target_amount)*100)
+    if(!Number.isSafeInteger(after) || after>target)return null
+    return update('goals','id=eq.'+id+'&status=eq.active&current_amount=eq.'+before/100,
+      {current_amount:after/100,status:after===target?'achieved':'active'})
   },
 
   async getHabits(phone) { return query('habits', `?${phoneFilter(phone)}&select=*&order=created_at.asc`) },

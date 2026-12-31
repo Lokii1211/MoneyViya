@@ -22,6 +22,10 @@ WA_PHONE_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def _paused_schedule(self):
         """Trigger morning brief for all active users"""
         try:
             # Verify cron secret (optional security)

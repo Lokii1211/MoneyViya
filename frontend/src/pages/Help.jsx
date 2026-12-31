@@ -39,10 +39,6 @@ export default function Help() {
           <Mail size={20} style={{color:'var(--primary)'}}/> 
           <div><div style={{fontSize:13, fontWeight:700}}>Email Us</div><div style={{fontSize:11, color:'var(--text3)'}}>lokesh@viya.app</div></div>
         </a>
-        <a href="https://wa.me/919003360494?text=Hi%20Viya%20Support" target="_blank" rel="noopener" style={{flex:1, display:'flex', alignItems:'center', gap:10, padding:'14px', background:'var(--surface)', border:'1px solid var(--border)', borderRadius:12, textDecoration:'none', color:'var(--text)', fontFamily:'inherit'}}>
-          <MessageCircle size={20} style={{color:'var(--primary)'}}/> 
-          <div><div style={{fontSize:13, fontWeight:700}}>WhatsApp</div><div style={{fontSize:11, color:'var(--text3)'}}>Chat with us</div></div>
-        </a>
       </div>
 
       {/* FAQs */}

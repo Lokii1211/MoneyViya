@@ -56,6 +56,7 @@ const Profile = lazy(() => import('./pages/Profile'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Rewards = lazy(() => import('./pages/Rewards'))
 const Leaderboard = lazy(() => import('./pages/Leaderboard'))
+const Challenges = lazy(() => import('./pages/Challenges'))
 const PremiumUpgrade = lazy(() => import('./pages/PremiumUpgrade'))
 const NotificationSettings = lazy(() => import('./pages/NotificationSettings'))
 const ReferralProgram = lazy(() => import('./pages/ReferralProgram'))
@@ -173,6 +174,7 @@ function AppContent() {
             {/* Social */}
             <Route path="friends" element={<Friends />} />
             <Route path="family" element={<Family />} />
+            <Route path="challenges" element={<Challenges />} />
             <Route path="community" element={<Community />} />
             {/* Profile & Settings */}
             <Route path="profile" element={<Profile />} />
