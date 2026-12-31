@@ -14,6 +14,14 @@ Start with people paid monthly who know their balance but are unsure how much is
 
 Use owned Viya channels and communities that permit product demos. Film the public example with sample data only. Let people choose to share the calculator themselves. Never solicit screenshots of real balances or bank texts. Only approved registration paths are stored. Calculator registrations are grouped as `calculator` across campaigns. Shared challenge signups use `friend_challenge`. These labels identify the signup route and cannot establish which individual sent an invitation or whether a campaign caused a signup. Search indexing, social reach and sales are separate outcomes.
 
+## Seven-day invitation
+
+[Download the 1080 × 1350 launch poster](Viya-Challenge.png). The QR opens the public challenge. Use this caption on Viya-owned social accounts.
+
+> Kaalaila ₹500. Lunch ₹180, bus ₹35, tea ₹20. Ippo evlo irukku? ₹265. Indha week oru chinna challenge. Daily oru selavu log pannunga. Selavu illaadha naal ₹0 mark pannunga. Friends kooda try pannalaam. Unga balance ungalukku mattum. https://heyviya.vercel.app/seven-day-challenge.html
+
+Use the link in the post as well as the image so people on the same phone can join. Compare first-day check-ins and first-week returns using the challenge signup path. The link does not attribute a particular social post.
+
 ## Measuring value
 
 The 30-day stretch goal is 100,000 new accounts, averaging about 3,334 per day. A 10% paid conversion rate would require 10,000 distinct paying accounts. For each signup cohort count verified first payments within 30 days, exclude refunded purchases, trials, staff and QA, then divide by eligible new accounts. Wait for the observation window to close. No paid conversion metric is available until billing is live.
@@ -30,6 +38,30 @@ For the first 30 new accounts aim for 15 first expenses within 24 hours. Once 15
 
 Keep manual entry, budget history, CSV, goals and the calculator free. Settings → Plans and pricing tests interest in ₹149/month for recurring-payment detection, customized reports and a weekly review. A free preview compares two seven-day windows and shows repeated amounts by category. A survey stores one current preference per account, replaceable by the user. Treat it as interest only. Validate the proposed features with repeat users. At ten paying customers the hypothetical gross is ₹1,490/month before tax, refunds, processing, infrastructure, AI and support. No payment collection is enabled. A paid release needs a checkout provider, verified payment notifications, cancellation, refunds and entitlement tests.
 
+### Viya Plus test-mode adapter
+
+[The isolated billing tool](../tools/plus_sandbox.py) uses Razorpay test keys only. It cannot charge a live card, grant production access or change a Viya account. Its proposed test plan is ₹149 per month for 12 cycles. The web app continues to offer a free preview. The test plan and provider are provisional.
+
+Use Python 3.11 with frontend/requirements.txt installed. Put RZP_TEST_KEY_ID, RZP_TEST_KEY_SECRET, RZP_TEST_PLAN_ID and a separate RZP_TEST_WEBHOOK_SECRET in a local secret manager. Keep them outside git, issue trackers, test recordings and chat. Run from the repository root in a private terminal.
+
+```sh
+python3 tests/test_plus_sandbox.py
+python3 tools/plus_sandbox.py plan
+RUN_ID="qa-$(openssl rand -hex 8)"
+python3 tools/plus_sandbox.py create --run "$RUN_ID"
+python3 tools/plus_sandbox.py status --run "$RUN_ID"
+```
+
+Use only synthetic details in hosted test checkout. Preserve the original run ID. If creation times out, inspect the test dashboard and reconcile the attempt instead of issuing another one. Inspect the test webhook with a private receiver. Pass the original X-Razorpay-Signature header through RZP_TEST_SIGNATURE and the exact raw bytes on stdin to the receipt command. The local database stores only test attempt, plan, subscription and payment references with expiry.
+
+```sh
+python3 tools/plus_sandbox.py receipt < "$RAW_TEST_EVENT_PATH"
+python3 tools/plus_sandbox.py status --run "$RUN_ID"
+python3 tools/plus_sandbox.py cancel --run "$RUN_ID"
+```
+
+Run the refund and cancellation cases separately. [Subscription integration](https://razorpay.com/docs/payments/subscriptions/integration-guide/) and [webhook validation](https://razorpay.com/docs/webhooks/validate-test/) describe the provider flow. Offline fixtures exercise API responses only. Before collecting money, validate a real provider sandbox, agree on merchant terms and pricing, bind subscriptions to signed-in accounts on the server, support customer cancellation and refunds, and review store billing separately.
+
 ## Release checklist and next builds
 
 - Confirm that production readiness succeeds and preview deployments have independent configuration. Check registration, re-login, expenses, monthly totals, previous months, CSV and session retirement on an isolated account.
@@ -41,6 +73,8 @@ Keep manual entry, budget history, CSV, goals and the calculator free. Settings 
 ## Capacity and store rollout
 
 [The isolated dashboard test](https://github.com/Lokii1211/MoneyViya/actions/runs/52932404534) submitted 1,100 reads across 40 workers with 99,000 synthetic transactions. All responses passed, with p95 of 952 ms including queue time. The test runs the Python handler against PostgreSQL through a local adapter. Hosted networking, production quotas, concurrent writes, mobile devices and AI calls need separate tests.
+
+[HTTP replay test](https://github.com/Lokii1211/MoneyViya/actions/runs/52936819678) added real loopback HTTP, 40 handler workers, PostgREST and a 15-connection PostgreSQL pool. The run used a 50-session warmup and then 1,050 simultaneous simulated sessions. Each made a ₹12.35 purchase, retried it and opened Home. The second stage had 3,150 successful responses with p95 1,881 ms including queue time. Database verification found 1,100 purchases totalling ₹13,585 after all 1,100 retries. Production quotas, cold starts and internet latency remain outside this test.
 
 Before scaling, use a staging deployment and disposable database with matching limits. Ramp through 50, 200, 500 and 1,000 concurrent sessions. Mix dashboard reads, ledger writes, retried requests, goals and sign-ins. Verify totals, account isolation and duplicate counts after each stage. Stop for any data mismatch, sustained server errors above 1%, or p95 above two seconds. Review rate limits, database pool pressure and cost per active account at each step. Keep AI traffic in a separate budgeted run.
 
