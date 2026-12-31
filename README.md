@@ -19,7 +19,7 @@ The web app supports phone and password sign-in. The repository also contains mo
 | Layer | Technologies & Services |
 |---|---|
 | **Frontend** | React 19 (`19.2.4`), Vite (`8.0.4`), Zustand (`5.0.12`), Framer Motion, Vanilla CSS Design System |
-| **Mobile** | Capacitor (`8.3.3`) for Android & iOS (`com.viyanexus.viya`) |
+| **Mobile** | Capacitor (`8.5.1`) for Android. Add the matching patched iOS package before the future iOS build (`com.viyanexus.viya`) |
 | **Backend & API** | Python Serverless Functions on Vercel (`frontend/api/*.py`, `@vercel/python`) |
 | **Database** | Supabase PostgreSQL + **pgvector** (1536-dim cosine similarity) |
 | **Chat LLM** | Groq — LLaMA 3.3 70B (`llama-3.3-70b-versatile`) |
@@ -110,7 +110,7 @@ npm run build      # Production build
 cd frontend
 npm ci
 npm run build
-npm install --no-save --no-audit --no-fund @capacitor/cli@8.3.3 typescript@5.9.3
+npm install --no-save --no-audit --no-fund @capacitor/cli@8.5.1 typescript@5.9.3
 npx --no-install cap add android
 npx --no-install cap sync android
 python3 scripts/prepare_android.py

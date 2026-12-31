@@ -108,6 +108,8 @@ export default function Chat() {
   const { phone, user } = useApp()
   const nav = useNavigate()
   const [messages, setMessages] = useState([])
+  const [fileNotice, setFileNotice] = useState('')
+  const readingFile = useRef(false)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [showActions, setShowActions] = useState(false)
@@ -227,7 +229,8 @@ export default function Chat() {
 
   const sendMsg = async (text) => {
     const msg = (text || input).trim()
-    if (!msg || loading) return
+    if (!msg || loading || readingFile.current) return
+    setFileNotice('')
     setInput('')
     setShowActions(false)
     setShowAttach(false)
@@ -270,61 +273,49 @@ export default function Chat() {
     reader.readAsDataURL(file)
   })
 
-  const handleFile = async (e) => {
+  const reviewFile = async file => {
+    if (!file || readingFile.current || loading) return
+    const text = TEXT_FILE_TYPES.includes(file.type) || /\.(txt|csv|json)$/i.test(file.name)
+    const image = file.type.startsWith('image/')
+    const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+    if (!text && !image && !pdf) return setFileNotice('Choose an image, PDF, TXT, CSV or JSON file.')
+    if (file.size > (text ? 200000 : 3000000)) {
+      return setFileNotice(text ? 'Choose a text file up to 200 KB.' : 'Choose an image or PDF up to 3 MB.')
+    }
+    readingFile.current = true
+    setFileNotice('Reading the file…')
+    try {
+      let content
+      if (text) {
+        content = await file.text()
+      } else {
+        const kind = image ? 'image' : 'pdf'
+        const resp = await viyaFetch('/api/chat?action=extract_' + kind, {
+          method: 'POST', headers: sessionHeaders(),
+          body: JSON.stringify({ [kind]: await fileToBase64(file), phone }),
+        })
+        if (!resp.ok) throw new Error()
+        const data = await resp.json()
+        content = image ? data.description : data.text
+      }
+      if (!content?.trim()) throw new Error()
+      setInput(prev => [prev, content.slice(0, 4000)].filter(Boolean).join('\n\n'))
+      setFileNotice((pdf ? 'Up to 10 pages. ' : '') + 'Review the first 4,000 characters and remove private details before sending.')
+      requestAnimationFrame(() => {
+        const field = inputRef.current
+        if (field) { field.style.height = '120px'; field.focus() }
+      })
+    } catch {
+      setFileNotice('Could not read that file. Try a clear image, unlocked PDF or plain text.')
+    } finally {
+      readingFile.current = false
+    }
+  }
+
+  const handleFile = e => {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
-
-    const isTextFile = TEXT_FILE_TYPES.includes(file.type) || /\.(txt|csv|json)$/i.test(file.name)
-    if (isTextFile && file.size < 200_000) {
-      const content = await file.text()
-      sendMsg(`I'm sharing a file called "${file.name}". Here's its content:\n\n${content.slice(0, 4000)}`)
-      return
-    }
-
-    if (file.type.startsWith('image/')) {
-      setMessages(prev => [...prev, { role: 'assistant', content: '🔍 Reading your image…', time: new Date().toISOString(), transient: true }])
-      try {
-        const image = await fileToBase64(file)
-        const resp = await viyaFetch('/api/chat?action=extract_image', {
-          method: 'POST', headers: sessionHeaders(),
-          body: JSON.stringify({ image, phone }),
-        })
-        const data = await resp.json()
-        setMessages(prev => prev.filter(m => !m.transient))
-        sendMsg(data.description || "I couldn't read that image clearly — can you describe what's in it?")
-      } catch {
-        setMessages(prev => prev.filter(m => !m.transient))
-        sendMsg("I couldn't read that image — can you describe what's in it?")
-      }
-      return
-    }
-
-    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      setMessages(prev => [...prev, { role: 'assistant', content: '📄 Reading your PDF…', time: new Date().toISOString(), transient: true }])
-      try {
-        const pdf = await fileToBase64(file)
-        const resp = await viyaFetch('/api/chat?action=extract_pdf', {
-          method: 'POST', headers: sessionHeaders(),
-          body: JSON.stringify({ pdf, phone }),
-        })
-        const data = await resp.json()
-        setMessages(prev => prev.filter(m => !m.transient))
-        if (data.text) sendMsg(`I'm sharing a file called "${file.name}". Here's its content:\n\n${data.text}`)
-        else sendMsg(`I couldn't read "${file.name}" — ${data.error || 'try a different file'}.`)
-      } catch {
-        setMessages(prev => prev.filter(m => !m.transient))
-        sendMsg(`I couldn't read "${file.name}" — try a different file.`)
-      }
-      return
-    }
-
-    // Word/Excel docs aren't parsed yet — say so instead of pretending it worked
-    setMessages(prev => [...prev, {
-      role: 'assistant',
-      content: `I can't read ${file.name.split('.').pop().toUpperCase()} files yet — only images, PDFs, plain text, CSV, and JSON for now. Paste the text directly, or describe what's in it and I'll help.`,
-      time: new Date().toISOString(),
-    }])
+    reviewFile(file)
   }
 
   const lastAI = [...messages].reverse().find(m => m.role === 'assistant')
@@ -334,7 +325,7 @@ export default function Chat() {
     <div className="chat-root">
       {/* Hidden file input */}
       <input ref={fileRef} type="file" className="sr-only" style={{display:'none'}} onChange={handleFile}
-        accept="image/*,.pdf,.doc,.docx,.txt,.csv" />
+        accept="image/*,.pdf,.txt,.csv,.json" />
 
       {/* Header */}
       <div className="chat-hdr">
@@ -364,7 +355,7 @@ export default function Chat() {
             <div className="chat-suggestions-label">Try asking:</div>
             <div className="chat-suggestions-row">
               {SUGGESTIONS.map((s, i) => (
-                <button key={i} className="chat-suggestion-chip" onClick={() => sendMsg(s.text)}>
+                <button key={i} className="chat-suggestion-chip" onClick={() => { setInput(s.text); inputRef.current?.focus() }}>
                   <span>{s.emoji}</span>
                   <span>{s.text}</span>
                 </button>
@@ -489,13 +480,13 @@ export default function Chat() {
           {[
             { id: 'photo', emoji: '📷', label: 'Camera', desc: 'Take receipt photo' },
             { id: 'gallery', emoji: '🖼️', label: 'Gallery', desc: 'From your photos' },
-            { id: 'doc', emoji: '📄', label: 'Document', desc: 'PDF, CSV, Excel' },
+            { id: 'doc', emoji: '📄', label: 'Document', desc: 'PDF, CSV, TXT, JSON' },
           ].map(opt => (
             <button key={opt.id} className="chat-attach-opt"
               onClick={() => {
                 setShowAttach(false)
                 if (fileRef.current) {
-                  fileRef.current.accept = opt.id === 'doc' ? '.pdf,.doc,.docx,.txt,.csv,.xls,.xlsx' : 'image/*'
+                  fileRef.current.accept = opt.id === 'doc' ? '.pdf,.txt,.csv,.json' : 'image/*'
                   if (opt.id === 'photo') fileRef.current.capture = 'environment'
                   else fileRef.current.removeAttribute('capture')
                   fileRef.current.click()
@@ -512,6 +503,7 @@ export default function Chat() {
         </div>
       )}
 
+      {fileNotice && <div role="status" style={{padding:'8px 16px',fontSize:13}}>{fileNotice}</div>}
       {/* Input bar */}
       <div className="chat-bar">
         <button className="chat-bar-btn"
@@ -542,21 +534,7 @@ export default function Chat() {
               if (!imgItem) return
               e.preventDefault()
               const file = imgItem.getAsFile()
-              if (!file) return
-              setMessages(prev => [...prev, { role: 'assistant', content: '🔍 Reading your image…', time: new Date().toISOString(), transient: true }])
-              try {
-                const image = await fileToBase64(file)
-                const resp = await viyaFetch('/api/chat?action=extract_image', {
-                  method: 'POST', headers: sessionHeaders(),
-                  body: JSON.stringify({ image, phone }),
-                })
-                const data = await resp.json()
-                setMessages(prev => prev.filter(m => !m.transient))
-                sendMsg(data.description || "I couldn't read that image clearly — can you describe what's in it?")
-              } catch {
-                setMessages(prev => prev.filter(m => !m.transient))
-                sendMsg("I couldn't read that image — can you describe what's in it?")
-              }
+              reviewFile(file)
             }}
           />
         </div>

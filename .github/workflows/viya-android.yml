@@ -33,7 +33,7 @@ jobs:
           npm run build
       - name: Generate native project
         run: |
-          npm install --no-save --no-audit --no-fund @capacitor/cli@8.3.3 typescript@5.9.3
+          npm install --no-save --no-audit --no-fund @capacitor/cli@8.5.1 typescript@5.9.3
           npx --no-install cap add android
           npx --no-install cap sync android
           python3 scripts/prepare_android.py

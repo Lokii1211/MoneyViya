@@ -1000,13 +1000,17 @@ def extract_pdf_text(pdf_b64):
         import base64
         import io
         from pypdf import PdfReader
-        reader = PdfReader(io.BytesIO(base64.b64decode(pdf_b64)))
+        raw = base64.b64decode(pdf_b64, validate=True)
+        if len(raw) > 3_000_000 or not raw.startswith(b"%PDF-"):
+            return None, "Choose a PDF up to 3 MB."
+        reader = PdfReader(io.BytesIO(raw))
+        if reader.is_encrypted:
+            return None, "Choose a PDF without a password."
         text = "\n".join((page.extract_text() or "") for page in reader.pages[:10])
         text = text.strip()
         return (text[:4000], None) if text else (None, "No extractable text found in that PDF")
-    except Exception as e:
-        print(f"[PDF] extract failed: {e}")
-        return None, str(e)
+    except Exception:
+        return None, "Could not read this PDF. Try a text file instead."
 
 
 # ── Main processor ────────────────────────────────────────────────────────────

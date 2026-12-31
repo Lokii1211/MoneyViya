@@ -69,7 +69,9 @@ jobs:
         run: python3 tests/test_crypto_utils.py
 
       - name: Test API account and ledger contracts
-        run: python3 tests/test_account_flows.py
+        run: |
+          python3 tests/test_account_flows.py
+          python3 tests/test_document.py
 
       - name: Verify the shipped intent classifier loads
         run: |
@@ -125,13 +127,13 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Python security (Safety)
+      - name: Audit Python requirements
         run: |
-          pip install safety
-          safety check -r frontend/requirements.txt || true
+          python -m pip install pip-audit
+          python -m pip_audit -r frontend/requirements.txt
 
       - name: Node security audit
-        run: cd frontend && npm audit --production || true
+        run: cd frontend && npm audit --omit=dev --audit-level=high
 
   # ─── Stage 5: Deploy Staging (on main push) ───
   deploy-staging:

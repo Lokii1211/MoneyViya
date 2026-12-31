@@ -17,6 +17,8 @@ def fixture(route):
         return route.abort()
     if not req.url.startswith(ROOT + '/api/'):
         return route.continue_()
+    if req.url == ROOT+'/api/chat':
+        errors.append('Unexpected chat submission')
     data = req.post_data_json or {}
     action = data.get('action')
     seen.append(action)
@@ -90,6 +92,13 @@ with sync_playwright() as pw:
         page.get_by_role('button',name='Add Money').click()
         expect(page.get_by_text('Goal reached!',exact=False)).to_be_visible()
         assert goal['status']=='achieved'
+        page.goto(ROOT+'/chat')
+        draft=page.get_by_placeholder('Ask Viya anything...')
+        draft.fill('Review')
+        page.locator('input[type=file]').set_input_files(dict(name='sample.csv',mimeType='text/csv',buffer=b'Lunch,180'))
+        expect(draft).to_have_value('Review\n\nLunch,180')
+        expect(page.get_by_role('button',name='Send',exact=True)).to_be_visible()
+        print('Attachment review passed without auto-send')
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')
     except Exception:
