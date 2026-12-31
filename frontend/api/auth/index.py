@@ -287,6 +287,9 @@ class handler(BaseHTTPRequestHandler):
                 "language": "en",
                 "currency": "INR",
             }
+            source = payload.get('source')
+            if source in ('direct','home','calculator','challenge','friend_challenge','android_beta','tamil_demo','student_demo','github'):
+                user_data['signup_source'] = source
             created = _sb_create_user(user_data)
             if created:
                 token = _generate_token(phone, created["session_epoch"])

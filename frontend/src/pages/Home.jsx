@@ -335,7 +335,7 @@ export default function Home() {
                     <div className="bill-dot" style={{ background: dotColor }} />
                     <div className="flex-1">
                       <div className="bill-name">{b.name}</div>
-                      <div className="body-s text-secondary">{b.due_date ? new Date(b.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : 'No date'}</div>
+                      <div className="body-s text-secondary">{b.due_date ? new Date(b.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short',timeZone:'Asia/Kolkata' }) : 'No date'}</div>
                     </div>
                     <div className="num-s" style={{ fontWeight: 600, color: dotColor }}>{formatINR(b.amount)}</div>
                     {daysLeft <= 1 && <button className="bill-pay-btn ripple">Pay Now</button>}

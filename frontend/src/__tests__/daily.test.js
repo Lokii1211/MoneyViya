@@ -34,3 +34,13 @@ it('uses one device reminder with valid wall time and no amounts',()=>{
   expect(spec.title+spec.body).not.toMatch(/[₹0-9]/)
   expect(reminderSpec('22:00').id).toBe(spec.id)
 })
+
+it('sorts category changes in paise and merges manual and chat categories',()=>{
+  const report=reviewWeeks([expense('2026-12-23T08:30:00Z','10.10','Food'),
+    expense('2026-12-30T08:30:00Z','12.40','🍔 Food'),
+    expense('2026-12-29T08:30:00Z','20','Transport')],now)
+  expect(report.changes).toEqual([
+    {category:'transport',previous:0,latest:20,change:20},
+    {category:'food',previous:10.1,latest:12.4,change:2.3}])
+  expect(report.difference).toBe(22.3)
+})

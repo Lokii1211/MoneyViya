@@ -1,0 +1,39 @@
+name: Viya browser journeys
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['frontend/**', 'tests/browser_journey.py', '.github/workflows/viya-journeys.yml']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Build a local preview
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+      - name: Run synthetic browser journeys
+        run: |
+          python -m pip install 'playwright>=1.52,<2'
+          python tests/browser_journey.py
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: Viya-synthetic-screens
+          path: screenshots/*.png
+          retention-days: 10
+          if-no-files-found: ignore

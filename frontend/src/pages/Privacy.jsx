@@ -76,7 +76,7 @@ export default function Privacy() {
       </div>
 
       <div style={{textAlign:'center', marginTop:24, fontSize:12, color:'var(--text3)', lineHeight:1.6}}>
-        <p>Your latest pricing vote is linked to your account. We store the email you provide for Android testing with your consent. It is used only to arrange the Google Play test invitation. Remove it under Android testing or delete your account.</p>
+        <p>We record which page led to registration, such as the calculator or a challenge invitation. We do not attach the inviting friend’s identity. Your latest pricing vote is linked to your account. We store the email you provide for Android testing with your consent. It is used only to arrange the Google Play test invitation. Remove it under Android testing or delete your account.</p>
         <p style={{marginBlock:14}}>Optional check-ins record a date. Android reminders are scheduled on this device. Optional health logs, purchases, bills, goals and chats remain linked to your account until removed. Sign out to clear the local session. For questions, visit <a href="/help">Help</a>.</p>
         <a href="/account-deletion">Delete your account and data</a>
         <p>Last updated: December 2026</p>

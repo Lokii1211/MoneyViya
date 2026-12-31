@@ -81,7 +81,9 @@ function AuthEntry() {
   // would override onboarding while the lazy chunk loads.
   const { isLoggedIn } = useApp()
   const [alreadySignedIn] = useState(isLoggedIn)
-  return alreadySignedIn ? <Navigate to="/" replace /> : <Auth />
+  const next=new URLSearchParams(location.search).get('next')
+  const target=next==='challenge'?'/challenges':next==='beta'?'/android-beta':next==='delete'?'/delete-account':'/'
+  return alreadySignedIn ? <Navigate to={target} replace /> : <Auth />
 }
 
 function Protected({ children }) {

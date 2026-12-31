@@ -40,11 +40,13 @@ class AccountTests(unittest.TestCase):
         def create(data):
             account.update(data, session_epoch="fixture-epoch")
             return {**account, "mfa_secret":"private", "otp_code":"private"}
-        payload = dict(action="register", phone="+91 "+PHONE, name="Fixture", password="fixture-123!")
+        payload = dict(action="register", phone="+91 "+PHONE, name="Fixture", password="fixture-123!",source="friend_challenge")
         with patch.object(auth, "_sb_fetch_user", side_effect=lambda _:account or None), patch.object(auth, "_sb_create_user", side_effect=create):
             status, result = self.call(payload)
             self.assertEqual(status, 200)
             self.assertEqual(account["language"], "en")
+            self.assertEqual(account["signup_source"],"friend_challenge")
+            self.assertNotIn("signup_source",result["user"])
             self.assertNotIn("preferred_language",account)
             self.assertFalse({"password_hash","otp_code","mfa_secret"}.intersection(result['user']))
             self.assertEqual(self.call(payload)[0],409)
@@ -106,6 +108,41 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(code,200)
             self.assertTrue(data['state']['joined'])
             self.assertNotIn(body['value'],json.dumps(data))
+
+    def test_dashboard_uses_signed_in_owner_and_one_rpc(self):
+        token = _session._generate_token(PHONE, "fixture-epoch")
+        body = dict(action="home",phone="0000000561")
+        self.assertEqual(self.call(body)[0],401)
+        def fake(req,timeout):
+            self.assertTrue(req.full_url.endswith("/rpc/viya_home"))
+            self.assertEqual(json.loads(req.data),{"p_phone":PHONE})
+            return io.BytesIO(b'{"daily":[]}')
+        with patch.dict(auth.os.environ,{"VIYA_SERVER_TOKEN":"fixture"}), patch.object(auth.urllib.request,"urlopen",side_effect=fake) as rpc:
+            self.assertEqual(self.call(body,token),[200,{"ok":True,"dashboard":{"daily":[]}}])
+            rpc.assert_called_once()
+
+    def test_goal_conditional_update(self):
+        body=dict(op="PATCH",table="goals",params="id=eq.10&current_amount=eq.19.10&status=eq.active",
+                  data=dict(current_amount=20,status="achieved"))
+        _,_,filters,_=_account.scoped_request(PHONE,body)
+        self.assertIn(("current_amount","eq.19.10"),filters)
+        self.assertIn(("phone",f"in.({PHONE},91{PHONE})"),filters)
+        with self.assertRaises(ValueError):
+            _account.scoped_request(PHONE,dict(body,data={"current_amount":-10}))
+
+    def test_external_messaging_disabled(self):
+        import whatsapp, whatsapp_client
+        with patch.object(auth.urllib.request,'urlopen',side_effect=AssertionError("unexpected network")):
+            self.assertFalse(whatsapp_client.send_message(PHONE,"test"))
+            for method in ("do_GET","do_POST"):
+                h=object.__new__(whatsapp.handler)
+                result=[]
+                h.send_response=result.append
+                h.send_header=lambda *_:None
+                h.end_headers=lambda:None
+                h.wfile=io.BytesIO()
+                getattr(h,method)()
+                self.assertEqual(result,[410])
 
     def test_invalid_records(self):
         for req in [dict(op="PATCH",table="users",data={"plan":"professional"}),

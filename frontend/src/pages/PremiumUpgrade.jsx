@@ -15,7 +15,7 @@ const choices = [
 
 function Review({result}) {
   if(!result) return <p role="status">{result===null?'Couldn’t load your expenses. Try refreshing.':'Checking your entries…'}</p>
-  const {current,prior,difference,repeats} = result
+  const {current,prior,difference,repeats,changes} = result
   return <>
     {[current,prior].map(w=><div key={w.days[0].date} style={{display:'flex',justifyContent:'space-between',gap:10,marginBlock:16}}>
       <div>{ledgerLabel(w.days[0].date)} – {ledgerLabel(w.days[6].date)}
@@ -26,6 +26,15 @@ function Review({result}) {
     <p>{difference===null ? 'Log expenses in both weeks to compare.' : difference===0 ? 'Both weeks have the same recorded total.' :
       formatINR(Math.abs(difference))+(difference>0?' more':' less')+' recorded in the latest week.'}</p>
     <p className="body-s text-secondary" style={{marginTop:6}}>Includes today so far, in India time. Missing entries can change the comparison.</p>
+    {difference!==null && changes.length>0 && <section aria-label="Changes by category">
+      <h3 style={{marginBlock:14}}>What changed?</h3>
+      <p className="body-s text-secondary">Top changes from the previous seven days. Each amount reflects logged purchases only.</p>
+      {changes.slice(0,4).map(c=><div key={c.category} style={{display:'flex',gap:10,alignItems:'center',justifyContent:'space-between',paddingBlock:12,borderBottom:'1px solid var(--border)'}}>
+        <div style={{minWidth:0,overflowWrap:'anywhere'}}><strong style={{textTransform:'capitalize'}}>{c.category}</strong>
+          <div className="body-s text-secondary">{formatINR(c.previous)} → {formatINR(c.latest)}</div></div>
+        <strong style={{fontVariantNumeric:'tabular-nums'}}>{c.change===0?'Same':formatINR(c.change,true)}</strong>
+      </div>)}
+    </section>}
     <h3 style={{marginBlock:14}}>Possible repeats</h3>
     {repeats.length ? <>{repeats.slice(0,3).map(r=><p key={r.category+':'+r.amount} style={{overflowWrap:'anywhere'}}>
       {formatINR(r.amount)} · {r.category} · {r.days} different days</p>)}

@@ -20,7 +20,7 @@ export default function Challenges(){
   return <div className="page page-padded quests">
     <Link to="/"><ArrowLeft size={16}/> Home</Link>
     <h1>Seven days together</h1>
-    <p>Each purchase or confirmed ₹0 day counts once. The window moves forward at midnight in India.</p>
+    <p>Each day with a purchase or a confirmed ₹0 check-in counts once. The window moves forward at midnight in India.</p>
     {!snapshot ? <p role="status">{snapshot===null?'Could not load your week. Refresh to try again.':'Loading your week…'}</p> :
       <div className="quest-grid">
       {items.map(({name,count,target,detail})=><section className="quest" key={name}>
@@ -36,6 +36,7 @@ export default function Challenges(){
       </section>
     </div>}
     <div className="card">
+      <Link to="/">Check in on Home →</Link>
       <h2>Want company?</h2>
       <p>Invite a friend to check in for seven days. Only the invitation and a public link are shared.</p>
       <button className="btn-primary" onClick={async()=>setMessage(await shareInvite())}><Share2 size={16}/> Invite a friend</button>

@@ -63,3 +63,72 @@
 .welcome .viya-demo-head{gap:6px;font-size:14px}
 .welcome .viya-choices button{font-size:12px}
 }
+
+/* The sample ledger is the interactive face of the 3D stack. */
+.welcome{overflow-x:clip;background:radial-gradient(ellipse at 78% 10%,#e3efde,transparent 31%),#fafaf4}
+.welcome h1>*{display:block}
+.welcome h1 em{color:#097757}
+.welcome .viya-try{isolation:isolate;position:relative;perspective:1150px;background:radial-gradient(ellipse at 74% 22%,#2a8067,#114937 48%,#092f29 100%);box-shadow:inset 0 0 0 1px #062f1f08,0 34px 60px -44px #06483280;padding-block:48px}
+.welcome .viya-try:before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(#daffe742 .8px,transparent 1px) 0 0/18px 18px;pointer-events:none}
+.viya-try .orbit,.viya-try .orbit:before,.viya-try .orbit:after{position:absolute;inset:6%;border-radius:50%;border:1px solid #beffae59;transform:rotate(-28deg) scaleY(.7);pointer-events:none}
+.viya-try .orbit:before,.viya-try .orbit:after{content:"";inset:-9%;transform:none}
+.viya-try .orbit:after{inset:-19%}
+.welcome .viya-sheet{z-index:1;position:relative;border:1px solid #ffffffd9;background:linear-gradient(125deg,#fffffff2,#f0ffeddd);box-shadow:0 3px #c3d8be,0 6px #7fab94,0 26px 50px #00140d59;backdrop-filter:blur(18px);transform:rotateY(var(--yaw,-5deg)) rotateX(var(--pitch,3deg));transition:transform .35s cubic-bezier(.25,.7,.3,1)}
+.welcome .viya-balance{background:linear-gradient(140deg,#0a423a,#09694d);box-shadow:inset 0 1px 1px #ffffff40}
+.welcome .viya-balance strong span{display:inline-block}
+.viya-try .coin{position:absolute;pointer-events:none;z-index:2;width:clamp(70px,8.5vw,106px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;transform-style:preserve-3d;background:conic-gradient(from 185deg,#95701e,#f6c447 15%,#fff0a2 30%,#fffada 35%,#e79416 60%,#ffe382 78%,#bd7806);box-shadow:1px 2px #ab6b04,2px 4px #ffdf71,3px 6px #bc740e,4px 8px #bb7614,5px 10px #905a08,6px 15px 22px #0a30243d;transform:rotateZ(var(--turn)) rotateY(var(--angle)) translateZ(10px)}
+.coin b{width:84%;height:84%;border-radius:50%;border:2px solid #fff0a0;background:linear-gradient(135deg,#ffe890 10%,#ffcd4e 47%,#ffdf74 53%,#e2a122);box-shadow:inset 2px 3px 3px #97632299,1px 1px #b57a21;color:#965909;display:grid;place-items:center;font:800 clamp(34px,4vw,56px)/1 system-ui;text-shadow:1px 2px #fff0ac}
+.coin-one{--turn:17deg;--angle:-32deg;right:-2.5%;top:-4%}
+.coin-two{--turn:-22deg;--angle:38deg;left:-4%;bottom:10%;scale:.76}
+.welcome #how .viya-bento{gap:14px;grid-template-columns:1.15fr 1fr 1fr}
+.viya-bento article{padding:clamp(20px,2.5vw,34px);background:#e8f0df;border-radius:26px;min-width:0}
+.viya-bento article:nth-child(3){background:#fff0ce}
+.viya-bento article:nth-child(4){grid-column:span 2;background:#e7e5fa}
+.viya-bento article h3{line-height:1.2;letter-spacing:-.035em;font-size:24px}
+.viya-bento article p{font-size:15px;color:#325044}
+.viya-bento .week-poster{grid-row:span 2;display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:linear-gradient(155deg,#103d32,#075b48);color:#f5ffec}
+.week-poster>span{font-size:11px;letter-spacing:.13em;font-weight:700;color:#c9f799}
+.week-poster a{font-weight:700;font-size:14px}
+.viya-bento .week-poster h3{font-size:clamp(30px,3vw,42px);line-height:1.06}
+.viya-bento .week-poster p{color:#daede3}
+.week-rack{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.week-rack b{background:#d2f797;color:#10392c;border-radius:10px;text-align:center;padding:12px 0;font-size:13px}
+.week-rack .blank{background:#ffffff1a;color:white}
+.welcome :is(button,a):focus-visible{outline:3px solid #ba7700;outline-offset:4px}
+@keyframes word-in{from{transform:translateY(.36em) rotateX(-28deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes drift{50%{translate:0 -9px;rotate:5deg}}
+@keyframes pop-value{from{transform:translateY(5px) scale(.94);opacity:.55}}
+@media(prefers-reduced-motion:no-preference){
+ .welcome h1 span,.welcome h1 em,.welcome .arrived{animation:word-in .62s cubic-bezier(.21,.77,.22,1) backwards}
+ .welcome h1 em,.viya-bento .arrived:nth-child(2){animation-delay:.09s}
+ .viya-bento .arrived:nth-child(3){animation-delay:.17s}
+ .welcome .coin{animation:drift 6s ease-in-out infinite}
+ .welcome .coin-two{animation-delay:-2.3s}
+ .viya-balance strong span,.viya-purchases div{animation:pop-value .28s ease-out}
+ .welcome :is(button,.viya-start,.viya-login),.welcome .viya-start svg{transition:transform .2s ease,background .2s ease}
+ .welcome :is(button,.viya-start,.viya-login):active{transform:scale(.96)}
+ .welcome .viya-start:hover svg{transform:translateX(5px)}
+}
+@media(max-width:1020px){
+ .welcome .viya-sheet{width:min(90%,360px)}
+ .welcome .coin-two{left:-6%}
+}
+@media(max-width:800px){
+ .welcome #how .viya-bento{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .viya-bento .week-poster{grid-column:span 2;grid-row:span 1}
+ .welcome .viya-sheet{transform:none;width:min(96%,365px)}
+ .welcome .viya-try{padding-block:35px;margin-top:10px}
+ .welcome .coin-one{right:0;top:-5%}
+ .welcome .coin-two{left:-4%;bottom:-4%;scale:.58}
+ .welcome .viya-pitch p{max-width:530px}
+}
+@media(max-width:520px){
+ .welcome #how .viya-bento{grid-template-columns:minmax(0,1fr)}
+ .viya-bento .week-poster,.viya-bento article:nth-child(4){grid-column:auto}
+ .welcome .viya-try{padding:33px 9px}
+ .welcome .viya-choices button{min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){
+ .welcome *{transition:none!important;animation:none!important}
+ .welcome .viya-sheet{transform:none}
+}

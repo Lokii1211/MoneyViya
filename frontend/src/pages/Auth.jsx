@@ -16,8 +16,12 @@ export default function Auth() {
   const [showPass2, setShowPass2] = useState(false)
   const { login } = useApp()
   const nav = useNavigate()
-  const next = new URLSearchParams(location.search).get('next')
-  const destination = next==='beta' ? '/android-beta' : next==='delete' ? '/delete-account' : ''
+  const params=new URLSearchParams(location.search)
+  const next=params.get('next')
+  const via=params.get('utm_source')
+  const source=next==='challenge' ? (via==='friend'?'friend_challenge':'challenge') :
+    next==='beta'?'android_beta':['calculator','home','tamil_demo','student_demo','github'].includes(via)?via:'direct'
+  const destination = next==='challenge' ? '/challenges' : next==='beta' ? '/android-beta' : next==='delete' ? '/delete-account' : ''
 
   // PASSWORD LOGIN
   async function handleLogin(e) {
@@ -45,7 +49,7 @@ export default function Auth() {
     if (pass !== pass2) { setErr('Passwords do not match'); return }
     setLoading(true)
     try {
-      const d = await api.register(phone, pass, name || 'User')
+      const d = await api.register(phone, pass, name || 'User', source)
       if (d.success) {
         login(phone, d.token, d.user)
         if (destination) return nav(destination,{replace:true})

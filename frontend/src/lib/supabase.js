@@ -20,13 +20,13 @@ async function rows(table, op, params = '', data, requestId) {
 }
 const query = (table, params) => rows(table, 'GET', params).catch(() => [])
 const insert = (table, data, requestId) => rows(table, 'POST', '', data, requestId).then(r => r[0]).catch(() => null)
-const update = (table, params, data) => rows(table, 'PATCH', params, data).then(r => r[0]).catch(() => null)
+const update = (table, params, data) => rows(table, 'PATCH', params, data).then(r => r[0] ?? null).catch(() => null)
 const remove = (table, params) => rows(table, 'DELETE', params).then(r => r.length > 0).catch(() => false)
 const upsert = (table, data) => rows(table, 'UPSERT', '', data).then(r => r[0]).catch(() => null)
 
-async function signIn(action, phone, password, name) {
+async function signIn(action, phone, password, name, source) {
   try {
-    const result = await call({ action, phone: cleanPhone(phone), password, name }, false)
+    const result = await call({ action, phone: cleanPhone(phone), password, name, source }, false)
     if (!result.token || !result.user) throw new Error('Please try signing in again.')
     return { ...result, success: true }
   } catch (e) { return { success: false, message: e.message } }
@@ -34,7 +34,7 @@ async function signIn(action, phone, password, name) {
 
 export const api = {
   login: (phone, password) => signIn('login', phone, password),
-  register: (phone, password, name) => signIn('register', phone, password, name),
+  register: (phone, password, name, source) => signIn('register', phone, password, name, source),
   home: () => call({action:'home'}).then(r=>r.dashboard),
   getGoalHistory: phone => rows('goals','GET',phoneFilter(phone)+'&order=created_at.desc'),
   routine: (task='read',value,consent=false) => call({action:'routine',task,value,consent}).then(r=>r.state),

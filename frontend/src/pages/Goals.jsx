@@ -200,7 +200,7 @@ export default function Goals() {
                 <input className="form-input big-input" type="number" placeholder="50,000" value={form.target} onChange={e => setForm(p => ({...p, target: e.target.value}))} />
               </div>
               <div className="form-group"><label>Deadline (optional)</label>
-                <input className="form-input" type="date" value={form.deadline} onChange={e => setForm(p => ({...p, deadline: e.target.value}))} />
+                <input className="form-input" type="date" min={ledgerDate(new Date())} value={form.deadline} onChange={e => setForm(p => ({...p, deadline: e.target.value}))} />
               </div>
               <div className="form-actions">
                 <button className="btn-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
@@ -212,8 +212,8 @@ export default function Goals() {
           {goals.length > 0 && (
             <div style={{background:'linear-gradient(135deg, var(--primary-dim), var(--cyan-dim))', border:'1px solid var(--border2)', borderRadius:18, padding:24, marginBottom:20, textAlign:'center'}}>
               <div style={{fontSize:11, color:'var(--text3)', letterSpacing:2, fontWeight:700}}>TOTAL SAVED</div>
-              <div style={{fontFamily:'var(--mono)', fontSize:36, fontWeight:900, color:'var(--primary)', margin:'4px 0'}}>₹{totalSaved}</div>
-              <div style={{fontSize:13, color:'var(--text2)'}}>of ₹{totalTarget} target</div>
+              <div style={{fontFamily:'var(--mono)', overflowWrap:'anywhere', fontSize:32, fontWeight:900, color:'var(--primary)', margin:'4px 0'}}>{formatINR(totalSaved)}</div>
+              <div style={{fontSize:13, color:'var(--text2)'}}>of {formatINR(totalTarget)} target</div>
               <div className="progress-bar" style={{marginTop:12}}>
                 <div className="progress-fill" style={{width: totalTarget > 0 ? Math.min((totalSaved/totalTarget)*100, 100) + '%' : '0%'}} />
               </div>
@@ -309,21 +309,21 @@ export default function Goals() {
 
                   {remaining>0 && perDay!==null && <p className="body-s">{formatINR(perDay)} per day for {days} {days===1?'day':'days'}, including today</p>}
                   {remaining>0 && days!==null && days<1 && <p>Due date passed. Pick a new date to recalculate.</p>}
-                  {remaining===0 && <p>✓ Goal reached <button className="btn-secondary btn-sm" onClick={()=>{if(window.confirm("Remove completed goal?"))removeGoal(g.id)}}>Remove</button></p>}
+
                   {pct < 100 && (
                     <div style={{background:'var(--primary-dim)', borderRadius:10, padding:'8px 12px', marginTop:8, display:'flex', alignItems:'center', gap:8, fontSize:12}}>
                       <span>{nextMs.emoji}</span>
-                      <span style={{color:'var(--text2)'}}>₹{toNext} to <strong style={{color:'var(--primary)'}}>{nextMs.label}</strong></span>
+                      <span style={{color:'var(--text2)'}}>{formatINR(toNext)} to <strong style={{color:'var(--primary)'}}>{nextMs.label}</strong></span>
                     </div>
                   )}
                   {pct >= 100 && (
                     <div style={{background:'linear-gradient(135deg, #FFD700, #FFA500)', borderRadius:10, padding:'10px 12px', marginTop:8, display:'flex', alignItems:'center', gap:8, fontSize:13, color:'#1a1a1a', fontWeight:700}}>
-                      <Trophy size={16}/> Goal Achieved! You're amazing! 🎉
+                      <Trophy size={16}/> Goal reached! <button className="btn-secondary btn-sm" onClick={()=>{if(window.confirm("Remove completed goal?"))removeGoal(g.id)}}>Remove</button>
                     </div>
                   )}
 
                   {remaining>0 && <div style={{display:'flex', gap:8, marginTop:12, alignItems:'center'}}>
-                    <input className="form-input" type="number" placeholder="₹ amount" style={{flex:1, padding:'8px 12px', fontSize:14}} value={addAmt[g.id] || ''} onChange={e => setAddAmt(p => ({...p, [g.id]: e.target.value}))} />
+                    <input className="form-input" type="number" placeholder="₹ amount" style={{flex:1,minWidth:0, padding:'8px 10px', fontSize:14}} value={addAmt[g.id] || ''} onChange={e => setAddAmt(p => ({...p, [g.id]: e.target.value}))} />
                     <button className="btn-primary" style={{padding:'8px 18px', fontSize:13, fontWeight:700, whiteSpace:'nowrap'}} onClick={() => contribute(g.id)}>
                       <Plus size={14} style={{marginRight:2}} /> Add Money
                     </button>
