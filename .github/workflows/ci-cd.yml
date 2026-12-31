@@ -133,31 +133,7 @@ jobs:
           python -m pip_audit -r frontend/requirements.txt
 
       - name: Node security audit
-        run: cd frontend && npm audit --omit=dev --audit-level=high
-
-  # Produce a reviewable lockfile proposal on an isolated runner. No repository write token.
-  tooling:
-    name: Review development dependencies
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: '24'
-      - name: Check the full dependency tree
-        working-directory: frontend
-        run: |
-          if npm audit --audit-level=moderate; then exit 0; fi
-          cp package.json "$RUNNER_TEMP/package.json"
-          cd "$RUNNER_TEMP"
-          npm pkg set "dependencies.@capacitor/ios=^8.5.1" "devDependencies.vite=^8.3.2" "devDependencies.vitest=^5.0.3"
-          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
-          node -e "for(const [k,v] of Object.entries(require('./package-lock.json').packages)) console.log('PACKAGE',JSON.stringify([k,v]))"
-          npm audit --audit-level=moderate
+        run: cd frontend && npm audit --audit-level=moderate
 
   # ─── Stage 5: Deploy Staging (on main push) ───
   deploy-staging:

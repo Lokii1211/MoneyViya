@@ -18,7 +18,7 @@ The web app supports phone and password sign-in. The repository also contains mo
 
 | Layer | Technologies & Services |
 |---|---|
-| **Frontend** | React 19 (`19.2.4`), Vite (`8.0.4`), Zustand (`5.0.12`), Framer Motion, Vanilla CSS Design System |
+| **Frontend** | React 19 (`19.2.4`), Vite (`8.4.6`), Zustand (`5.0.12`), Framer Motion, Vanilla CSS Design System |
 | **Mobile** | Capacitor (`8.5.1`) for Android. Add the matching patched iOS package before the future iOS build (`com.viyanexus.viya`) |
 | **Backend & API** | Python Serverless Functions on Vercel (`frontend/api/*.py`, `@vercel/python`) |
 | **Database** | Supabase PostgreSQL + **pgvector** (1536-dim cosine similarity) |
@@ -97,6 +97,8 @@ Use an isolated Supabase project with the current application schema. The consol
 The Python functions read VIYA_DB_URL, VIYA_PUBLISHABLE_KEY, VIYA_SERVER_TOKEN, AUTH_SECRET and CRON_SECRET on the server. Each environment needs independent credentials. Keep production credentials out of preview builds, browser code and version control. Chat requires GROQ_API_KEY. Embeddings optionally use OPENAI_API_KEY.
 
 ### 3. Frontend Web App
+
+Use Node 22.12+ within the Node 22 release line, as in CI.
 ```bash
 cd frontend
 npm ci
