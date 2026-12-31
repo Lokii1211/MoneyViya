@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.viyanexus.viya',
+  appId: 'com.heyviya.app',
   appName: 'Viya',
   webDir: 'dist',
   server: {

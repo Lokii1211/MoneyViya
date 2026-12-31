@@ -24,7 +24,7 @@ def read_bundle(artifact, digest):
             if len(set(archive.namelist())) != len(archive.namelist()):
                 raise ValueError('Unexpected duplicate paths')
             package = archive.read('package.txt').decode()
-            if "package: name='com.viyanexus.viya'" not in package or "targetSdkVersion:'36'" not in package:
+            if "package: name='com.heyviya.app'" not in package or "targetSdkVersion:'36'" not in package:
                 raise ValueError('Unexpected APK metadata')
             payload = archive.read('Viya-unsigned.aab')
             expected = hashlib.sha256(payload).hexdigest() + '  Viya-unsigned.aab'
@@ -64,6 +64,8 @@ def main():
         with zipfile.ZipFile(bundle) as contents:
             if 'base/assets/public/index.html' not in contents.namelist() or contents.testzip():
                 raise ValueError('Corrupt or unexpected bundle')
+            if b'com.heyviya.app' not in contents.read('base/manifest/AndroidManifest.xml'):
+                raise ValueError('Unexpected Android bundle identity')
         # jarsigner prompts on the console. Keep passwords out of arguments and logs.
         subprocess.run(['jarsigner', '-keystore', str(args.keystore.resolve()), str(bundle), args.alias], check=True)
         verify(bundle, args.certificate)

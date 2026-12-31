@@ -52,10 +52,11 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify Viya-test.apk
           "$tools/aapt" dump badging Viya-test.apk > package.txt
-          grep -F "name='com.viyanexus.viya'" package.txt
+          grep -F "name='com.heyviya.app'" package.txt
           grep -F "targetSdkVersion:'36'" package.txt
           if grep -Eq 'READ_SMS|RECEIVE_SMS|READ_CONTACTS|ACCESS_FINE_LOCATION|MANAGE_EXTERNAL_STORAGE|SCHEDULE_EXACT_ALARM' package.txt; then exit 1; fi
           unzip -tq Viya-unsigned.aab
+          unzip -p Viya-unsigned.aab base/manifest/AndroidManifest.xml | grep -aF "com.heyviya.app" > /dev/null
           unzip -p Viya-unsigned.aab base/assets/public/index.html | grep -q 'Viya'
           sha256sum Viya-* > SHA256SUMS
       - uses: actions/upload-artifact@v7.0.2

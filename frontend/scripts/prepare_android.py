@@ -14,7 +14,7 @@ version = json.loads((base / 'package.json').read_text())['version']
 code = sum(int(n) * weight for n, weight in zip(version.split('.'), [10000, 100, 1]))
 assert "targetSdkVersion = 36" in (root / 'variables.gradle').read_text()
 settings = gradle.read_text()
-assert 'applicationId "com.viyanexus.viya"' in settings
+assert 'applicationId "com.heyviya.app"' in settings
 settings = re.sub(r'versionCode \d+', f'versionCode {code}', settings)
 settings = re.sub(r'versionName "[^"]+"', f'versionName "{version}"', settings)
 gradle.write_text(settings)

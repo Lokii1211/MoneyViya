@@ -33,8 +33,8 @@ adb shell input keyevent 82
 adb shell wm dismiss-keyguard
 adb install -r ../mobile-output/Viya-test.apk
 # Allow the stock image to finish provisioning before measuring the cold start.
-adb shell cmd package compile -m speed -f com.viyanexus.viya
-adb shell am start -W -n com.viyanexus.viya/.MainActivity
+adb shell cmd package compile -m speed -f com.heyviya.app
+adb shell am start -W -n com.heyviya.app/.MainActivity
 for attempt in {1..12}; do
   sleep 2
   # Some images report success on an empty accessibility root. Never reuse an old dump.
@@ -47,7 +47,7 @@ for attempt in {1..12}; do
     if [ "$status" = 75 ]; then continue; fi
     exit "$status"
   }
-  if grep -q 'com.viyanexus.viya' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
+  if grep -q 'com.heyviya.app' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
     echo 'Android 15 emulator launched the bundled Viya landing screen.'
     exit 0
   fi

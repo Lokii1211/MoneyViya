@@ -19,7 +19,7 @@ The web app supports phone and password sign-in. The repository also contains mo
 | Layer | Technologies & Services |
 |---|---|
 | **Frontend** | React 19 (`19.2.4`), Vite (`8.4.6`), Zustand (`5.0.12`), Framer Motion, Vanilla CSS Design System |
-| **Mobile** | Capacitor (`8.5.1`) for Android. Add the matching patched iOS package before the future iOS build (`com.viyanexus.viya`) |
+| **Mobile** | Capacitor (`8.5.1`) for Android (`com.heyviya.app`). Confirm the bundle ID separately before the future iOS build. |
 | **Backend & API** | Python Serverless Functions on Vercel (`frontend/api/*.py`, `@vercel/python`) |
 | **Database** | Supabase PostgreSQL + **pgvector** (1536-dim cosine similarity) |
 | **Chat LLM** | Groq — LLaMA 3.3 70B (`llama-3.3-70b-versatile`) |
