@@ -37,3 +37,9 @@ jobs:
           path: screenshots/*.png
           retention-days: 10
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Viya-store-previews
+          path: store-previews/*.png
+          retention-days: 21
+          if-no-files-found: error

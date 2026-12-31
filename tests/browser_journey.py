@@ -59,6 +59,72 @@ def screen(label):
     assert page.locator('a[href*="wa.me"]').count()==0
 
 
+def store_previews(browser, session):
+    """Render the bundled UI with synthetic data only, at phone and tablet sizes."""
+    from datetime import date, timedelta
+    from struct import unpack
+
+    day = date(2026, 12, 18)
+    def stamp(ago):
+        return (day - timedelta(days=ago)).isoformat()
+
+    entries = [
+        (0, 'Tea', 'Food', 20), (0, 'Bus ticket', 'Transport', 35),
+        (0, 'Lunch', 'Food', 180), (1, 'Groceries', 'Shopping', 360),
+        (3, 'Mobile recharge', 'Bills', 249), (4, 'Train ticket', 'Transport', 670),
+        (6, 'Breakfast', 'Food', 85), (15, 'Salary', 'Salary', 30000),
+    ]
+    ledger = [dict(id=i+1, description=note, category=cat, amount=amt,
+                   type='income' if cat == 'Salary' else 'expense',
+                   created_at=stamp(ago)+f'T{12-i:02}:00:00Z')
+              for i, (ago, note, cat, amt) in enumerate(entries)]
+    totals = [dict(date=row['created_at'][:10], type=row['type'], paise=row['amount']*100)
+              for row in ledger]
+    target = dict(goal, name='Weekend trip', icon='🏔️', target_amount=6000,
+                  current_amount=3600, status='active', deadline='2027-01-10')
+    person = dict(user, name='Nila', daily_budget=500)
+    details = dict(**person, habits=[dict(id=1,name='Walk',done=True,current_streak=5),
+                   dict(id=2,name='Read',done=False,current_streak=3)],
+                   daily=totals, recent_transactions=ledger[:4], bills=[], reminders=[],
+                   goals=[target], routine=dict(routine, today=stamp(0), noSpend=[stamp(2)]))
+
+    def preview(route):
+        req = route.request
+        if not req.url.startswith(ROOT+'/api/'):
+            return fixture(route)
+        q = req.post_data_json or {}
+        if q.get('action') == 'home':
+            return route.fulfill(json=dict(ok=True,dashboard=details))
+        if q.get('action') == 'data':
+            return route.fulfill(json=dict(ok=True,rows={'goals':[target], 'transactions':ledger,
+                                      'users':[person]}.get(q.get('table'),[])))
+        if q.get('action') == 'verify_session':
+            return route.fulfill(json=dict(ok=True,user=person,token='test-session'))
+        return fixture(route)
+
+    Path('store-previews').mkdir(exist_ok=True)
+    for kind,w,h,scale in [('phone',432,768,2.5), ('tablet',800,1280,1.5)]:
+        preview_ctx = browser.new_context(storage_state=session, service_workers='block',
+            timezone_id='Asia/Kolkata', viewport=dict(width=w,height=h), device_scale_factor=scale,
+            has_touch=True, is_mobile=True, reduced_motion='reduce')
+        preview_ctx.route('**/*',preview)
+        view = preview_ctx.new_page()
+        view.set_default_timeout(10000)
+        view.on('pageerror',lambda e: errors.append(str(e)))
+        view.clock.set_fixed_time('2026-12-18T12:00:00Z')
+        for route, name, marker in [('/', '01-today', '₹265'), ('/expenses', '02-money', 'Bus ticket'),
+                                    ('/goals', '03-goal', 'Weekend trip'), ('/challenges', '04-week', '6 / 7')]:
+            view.goto(ROOT+route)
+            expect(view.get_by_text(marker,exact=False).first).to_be_visible()
+            view.evaluate('document.fonts.ready')
+            view.evaluate('Promise.race([new Promise(resolve=>setTimeout(resolve,1100)),Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))])')
+            assert view.evaluate('document.documentElement.scrollWidth - innerWidth')<=1
+            image=view.screenshot(path=f'store-previews/{kind}-{name}.png',animations='disabled')
+            assert unpack('>II',image[16:24]) == (int(w*scale),int(h*scale))
+            print('Store preview checked',kind,name)
+        preview_ctx.close()
+
+
 Path('screenshots').mkdir(exist_ok=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome',headless=True)
@@ -136,6 +202,7 @@ with sync_playwright() as pw:
         expect(page.locator('input.big-input')).to_have_count(0)
         assert len(purchases)==1 and purchases[0]['amount']==42.35
         print('New icon, quick start and first expense passed')
+        store_previews(browser, ctx.storage_state())
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')
     except Exception:
