@@ -113,9 +113,11 @@ def store_previews(browser, session):
         view.on('pageerror',lambda e: errors.append(str(e)))
         view.clock.set_fixed_time('2026-12-18T12:00:00Z')
         for route, name, marker in [('/', '01-today', '₹265'), ('/expenses', '02-money', 'Bus ticket'),
-                                    ('/goals', '03-goal', 'Weekend trip'), ('/challenges', '04-week', '6 / 7')]:
+                                    ('/goals', '03-goal', 'Weekend trip'), ('/challenges', '04-week', '5 / 7')]:
             view.goto(ROOT+route)
             expect(view.get_by_text(marker,exact=False).first).to_be_visible()
+            if route == '/':
+                expect(view.get_by_text('6/7 days tracked',exact=False)).to_be_visible()
             view.evaluate('document.fonts.ready')
             view.evaluate('Promise.race([new Promise(resolve=>setTimeout(resolve,1100)),Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))])')
             assert view.evaluate('document.documentElement.scrollWidth - innerWidth')<=1
