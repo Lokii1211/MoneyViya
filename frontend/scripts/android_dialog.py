@@ -24,6 +24,10 @@ def dialog_action(root):
         return ['keyevent', 'KEYCODE_BACK']
 
 if __name__ == '__main__':
-    action = dialog_action(ElementTree.parse(sys.argv[1]).getroot())
+    try:
+        root = ElementTree.parse(sys.argv[1]).getroot()
+    except ElementTree.ParseError:
+        sys.exit(75)  # Incomplete accessibility tree. Request a fresh snapshot.
+    action = dialog_action(root)
     if action:
         subprocess.run(['adb', 'shell', 'input', *action], check=True)

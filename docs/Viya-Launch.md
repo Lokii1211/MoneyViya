@@ -1,4 +1,4 @@
-# Viya web launch • 30 December 2026
+# Viya web launch • 31 December 2026
 
 ## Who the first release serves
 
@@ -9,16 +9,22 @@ Start with people paid monthly who know their balance but are unsure how much is
 | Window | Audience and copy | Destination | Decision |
 | --- | --- | --- | --- |
 | Days 1–7 | Tamil-speaking first-job earners. “Salary vara innum 10 naal. ₹6,000 balance. Bills ₹1,500, savings ₹1,000 eduthu vecha, daily evlo spend pannalaam? ₹350. Unga amount pottu paarunga.” | [Calculator](https://heyviya.vercel.app/daily-budget-calculator.html?utm_source=tamil_demo&utm_medium=organic) | Look for a calculator visit followed by registration and a first expense. |
-| Days 8–14 | Students sharing a daily limit. “Lunch ₹180. Bus ₹35. Tea ₹20. How much of ₹500 is left? Try the three taps.” | [Sample day](https://heyviya.vercel.app/?utm_source=student_demo&utm_medium=organic#demo) | Compare first entries against the calculator cohort once attribution is available. |
-| Days 15–30 | Existing users. “How many days did you log last week? Check Home, then export a month from Money.” | [Tracker](https://heyviya.vercel.app/?utm_source=weekly_demo&utm_medium=organic) | Prioritize repeat use before paid traffic. |
+| Days 8–14 | Students sharing a daily limit. “Lunch ₹180. Bus ₹35. Tea ₹20. How much of ₹500 is left? Try the three taps.” | [Sample day](https://heyviya.vercel.app/?utm_source=student_demo&utm_medium=organic#demo) | Compare same-day check-ins per signup with the calculator group. |
+| Days 15–30 | Friends. “Seven evenings. One check-in a day. Share the challenge and keep your amounts private.” | [Seven-day challenge](https://heyviya.vercel.app/seven-day-challenge.html) | Compare first-week habits for challenge and friend invite registrations. |
 
-Use owned Viya channels and communities that permit product demos. Film the public example with sample data only. Let people choose to share the calculator themselves. Never solicit screenshots of real balances or bank texts. The campaign links label traffic for analysis. They do not establish conversions. Search indexing, social reach and sales are separate outcomes.
+Use owned Viya channels and communities that permit product demos. Film the public example with sample data only. Let people choose to share the calculator themselves. Never solicit screenshots of real balances or bank texts. Only approved registration paths are stored. Calculator registrations are grouped as `calculator` across campaigns. Shared challenge signups use `friend_challenge`. These labels identify the signup route and cannot establish which individual sent an invitation or whether a campaign caused a signup. Search indexing, social reach and sales are separate outcomes.
 
 ## Measuring value
 
-Run [the aggregate query](activation.sql) in a trusted database session. Count an account as activated if it logs an expense within 24 hours of signup. A return means another expense from day 7 to before day 14. Include only fully observed cohorts when calculating week-two retention. Activity counts recorded purchases, not visits or unique verified people. Exclude QA and staff accounts before sharing results. Avoid reporting percentages from tiny samples.
+The 30-day stretch goal is 100,000 new accounts, averaging about 3,334 per day. A 10% paid conversion rate would require 10,000 distinct paying accounts. For each signup cohort count verified first payments within 30 days, exclude refunded purchases, trials, staff and QA, then divide by eligible new accounts. Wait for the observation window to close. No paid conversion metric is available until billing is live.
 
-Proposed decision rule for the first 30 new non-test accounts: aim for 15 first expenses within 24 hours. Once 15 activated accounts have two weeks of history, look for at least five returning in week two. If activation is lower, test a one-field expense form. If returns are lower, interview volunteers about missed days and try an optional weekly reminder. Do not start paid acquisition until both signals improve.
+Run these queries in a trusted database session. Exclude staff and QA before sharing aggregate results. Deleted accounts drop out of these reports. Keep small cohorts private.
+
+- [Activation](activation.sql) measures a first expense within 24 hours, then another expense from day 7 up to day 14 among activated accounts with a full observation window. For a new pilot, restrict the cohort to signup times within the pilot.
+- [Daily use by signup path](growth.sql) counts an expense or a confirmed zero-spend day once per India calendar day. Divide returned_d1 by d1_eligible, returned_d7 by d7_eligible, and tracked_three by full_week. Sum counts across groups first. A zero denominator means the sample is still pending. Same-day activity differs from a first expense within 24 hours.
+- Record current Plus survey responses and Android tester consent separately. Compare the share of registrations with three active days per first week before expanding a channel. The survey can change over time and measures intent only.
+
+For the first 30 new accounts aim for 15 first expenses within 24 hours. Once 15 activated accounts have two weeks of history, look for at least five returning in week two. If activation is lower, test a one-field expense form. If returns are lower, ask volunteers about missed days and test an optional weekly reminder. Keep acquisition organic until both signals improve.
 
 ## Monetization
 
@@ -29,8 +35,16 @@ Keep manual entry, budget history, CSV, goals and the calculator free. Settings 
 - Confirm that production readiness succeeds and preview deployments have independent configuration. Check registration, re-login, expenses, monthly totals, previous months, CSV and session retirement on an isolated account.
 - Compare the daily sum and monthly total to a known fixture crossing midnight IST. Keep exact decimal amounts. Check retrying the same save and recording two intentional purchases.
 - Prioritize verified recovery and rate limits, explicit opt-in for shared data, and on-device testing of the opt-in Android reminder. Test on actual Android and iOS devices before promoting native features.
-- Verify live AI provider availability, timeouts, category mistakes and ambiguous messages with synthetic entries. Do not use financial records in public diagnostics. Independent security review, performance tests under load and backup restoration drills remain separate release work.
+- Verify live AI provider availability, timeouts, category mistakes and ambiguous messages with synthetic entries. Do not use financial records in public diagnostics. Independent security review and backup restoration drills remain separate release work.
 - A rollback must retain the access controls and use a compatible server build. Never reopen public table access to restore an old client.
+
+## Capacity and store rollout
+
+[The isolated dashboard test](https://github.com/Lokii1211/MoneyViya/actions/runs/52932404534) submitted 1,100 reads across 40 workers with 99,000 synthetic transactions. All responses passed, with p95 of 952 ms including queue time. The test runs the Python handler against PostgreSQL through a local adapter. Hosted networking, production quotas, concurrent writes, mobile devices and AI calls need separate tests.
+
+Before scaling, use a staging deployment and disposable database with matching limits. Ramp through 50, 200, 500 and 1,000 concurrent sessions. Mix dashboard reads, ledger writes, retried requests, goals and sign-ins. Verify totals, account isolation and duplicate counts after each stage. Stop for any data mismatch, sustained server errors above 1%, or p95 above two seconds. Review rate limits, database pool pressure and cost per active account at each step. Keep AI traffic in a separate budgeted run.
+
+Android is the first store pilot. For iOS, prepare an Xcode build with its own verified signing identity, test on physical devices, then validate reminders, deletion, privacy disclosures and purchase restoration through TestFlight before submission.
 
 ## Android pilot
 

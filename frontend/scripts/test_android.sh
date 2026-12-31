@@ -37,9 +37,16 @@ adb shell cmd package compile -m speed -f com.viyanexus.viya
 adb shell am start -W -n com.viyanexus.viya/.MainActivity
 for attempt in {1..12}; do
   sleep 2
+  # Some images report success on an empty accessibility root. Never reuse an old dump.
+  adb shell rm -f /sdcard/viya.xml
   adb shell uiautomator dump /sdcard/viya.xml >/dev/null || continue
-  adb exec-out cat /sdcard/viya.xml > "$RUNNER_TEMP/ui.xml"
-  python3 scripts/android_dialog.py "$RUNNER_TEMP/ui.xml"
+  adb shell test -s /sdcard/viya.xml || continue
+  adb exec-out cat /sdcard/viya.xml > "$RUNNER_TEMP/ui.xml" || continue
+  python3 scripts/android_dialog.py "$RUNNER_TEMP/ui.xml" || {
+    status=$?
+    if [ "$status" = 75 ]; then continue; fi
+    exit "$status"
+  }
   if grep -q 'com.viyanexus.viya' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
     echo 'Android 15 emulator launched the bundled Viya landing screen.'
     exit 0

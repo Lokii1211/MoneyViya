@@ -2,7 +2,7 @@
 
 **How much is left for today?** [Try a ₹500 sample day](https://heyviya.vercel.app/?utm_source=github&utm_medium=readme#demo) or [calculate a daily limit until payday](https://heyviya.vercel.app/daily-budget-calculator.html?utm_source=github&utm_medium=readme). Both work without an account.
 
-[Join the Android tester list](https://heyviya.vercel.app/android-beta?utm_source=github&utm_medium=readme) · [Account deletion](https://heyviya.vercel.app/account-deletion)
+[Try the free seven-day challenge](https://heyviya.vercel.app/seven-day-challenge.html) · [Join the Android tester list](https://heyviya.vercel.app/android-beta?utm_source=github&utm_medium=readme) · [Account deletion](https://heyviya.vercel.app/account-deletion)
 
 ## How to start
 
@@ -12,7 +12,7 @@
 
 [Privacy](https://heyviya.vercel.app/privacy) · [Help](https://heyviya.vercel.app/help) · [Release and launch plan](docs/Viya-Launch.md)
 
-The web app supports phone and password sign-in. The repository also contains mobile builds and provider-dependent integrations. WhatsApp login, bank sync, Gmail and paid subscriptions are unavailable in this release.
+The web app supports phone and password sign-in. The repository also contains mobile builds and provider-dependent integrations. WhatsApp login, messages and reminders are paused. Bank sync, Gmail and paid subscriptions are unavailable in this release. Plus is a free preview and optional price survey.
 
 ## 🏗️ Architecture & Technology Stack
 
@@ -25,24 +25,26 @@ The web app supports phone and password sign-in. The repository also contains mo
 | **Chat LLM** | Groq — LLaMA 3.3 70B (`llama-3.3-70b-versatile`) |
 | **Vision / OCR** | Groq — `meta-llama/llama-4-scout-17b-16e-instruct` |
 | **Embeddings** | OpenAI `text-embedding-3-small` (1536 dimensions) |
-| **WhatsApp Integration** | Meta WhatsApp Cloud API (`frontend/api/whatsapp.py`, Graph API v21.0) |
-| **Scheduled Tasks** | GitHub Actions (`.github/workflows/reminders.yml`) + Vercel Cron (`vercel.json`) |
+| **Challenge sharing** | Web Share or copy a public link. The link contains no account or balance information. |
+| **Reminders** | Opt-in local Android notifications. External delivery is paused. |
 
 ### Repository Structure
 
 ```
 ├── .github/workflows/
 │   ├── ci-cd.yml                     # Continuous integration, linting & test pipeline
-│   └── reminders.yml                 # 15-minute reminder scheduler
+│   ├── viya-android.yml              # Native build and emulator test
+│   ├── viya-journeys.yml             # Browser journeys
+│   └── viya-capacity.yml             # Isolated dashboard load test
 ├── database/
-│   ├── 00_consolidated_migration.sql # Idempotent master PostgreSQL schema & indexes
+│   ├── 00_consolidated_migration.sql # Historical schema, see incremental releases
 │   └── supabase_schema.sql           # Base table definitions
 ├── frontend/
-│   ├── android/                      # Native Android project (Capacitor)
+│   ├── scripts/                      # Generate and test the Android project
 │   ├── api/                          # Serverless backend functions
 │   │   ├── chat.py                   # App chat, Groq actions agent, OCR, PDF reader
-│   │   ├── whatsapp.py               # Meta WhatsApp Cloud API webhook & OTP auth
-│   │   ├── whatsapp_client.py        # Centralized WhatsApp Graph API sender
+│   │   ├── whatsapp.py               # Paused endpoint (HTTP 410)
+│   │   ├── whatsapp_client.py        # Disabled delivery
 │   │   ├── whatsapp_utils.py         # E.164 phone number normalizer
 │   │   ├── _rag.py                   # Hybrid retriever (BM25 + vector + RRF + KG + KB)
 │   │   ├── _intent_gate.py           # Pure-Python ML intent gate inference
@@ -50,7 +52,7 @@ The web app supports phone and password sign-in. The repository also contains mo
 │   │   ├── bank-connect.py           # Setu Account Aggregator integration
 │   │   ├── sms/process.py            # Indian bank SMS parser endpoint
 │   │   ├── auth/gmail/               # Gmail OAuth & email intelligence
-│   │   └── cron/                     # check-reminders, morning-brief, weekly-summary, ...
+│   │   └── cron/                     # External delivery paused
 │   ├── src/                          # React application (pages, components, stores)
 │   ├── capacitor.config.ts           # Capacitor mobile app configuration
 │   └── package.json
@@ -88,7 +90,7 @@ Groq LLaMA is used strictly for final conversational generation. All knowledge a
 
 ### 1. Database setup
 
-Use an isolated Supabase project with the current application schema. The consolidated SQL is historical. Verify schema compatibility before applying the incremental releases in database/. Apply 02 and provision the matching server credential fingerprint privately. Verify the API readiness response before enforcing 03. Apply 04 through 06 in order. Never run the historical installer on a live project. See [release notes](docs/Viya-Launch.md).
+Use an isolated Supabase project with the current application schema. The consolidated SQL is historical. Verify schema compatibility before applying the incremental releases in database/. Apply 02 and provision the matching server credential fingerprint privately. Verify the API readiness response before enforcing 03. Apply 04 through 09 in order. Never run the historical installer on a live project. See [release notes](docs/Viya-Launch.md).
 
 ### 2. Environment variables
 
@@ -103,12 +105,16 @@ npm run dev        # Start local development server (http://localhost:5173)
 npm run build      # Production build
 ```
 
-### 4. Capacitor Mobile Build (Android)
+### 4. Android build from a fresh checkout
 ```bash
 cd frontend
+npm ci
 npm run build
-npx cap sync android
-npx cap open android   # Opens Android Studio for APK / Play Store bundle build
+npm install --no-save --no-audit --no-fund @capacitor/cli@8.3.3 typescript@5.9.3
+npx --no-install cap add android
+npx --no-install cap sync android
+python3 scripts/prepare_android.py
+cd android && ./gradlew assembleDebug bundleRelease
 ```
 
 ---
@@ -116,7 +122,7 @@ npx cap open android   # Opens Android Studio for APK / Play Store bundle build
 ## 🧪 Testing & Model Training
 
 ```bash
-# 1. Deterministic action parsing & duplicate guard test suite (20/20 PASS)
+# 1. Deterministic action parsing & duplicate guard test suite
 python3 tests/test_actions_offline.py
 
 # 2. Retrain the pure-Python ML Intent Gate model
@@ -131,4 +137,4 @@ python3 tests/eval_rag.py
 ## 📄 License & Attribution
 
 Built with 💚 by the Viya Team.  
-*Viya — Your money, health, and habits, on autopilot.*
+*Viya helps you track spending, check your daily limit and plan savings goals.*
