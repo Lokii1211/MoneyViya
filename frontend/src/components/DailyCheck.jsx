@@ -39,7 +39,7 @@ export default function DailyCheck({week, available, recent, initial, budget}) {
     {available && <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:5,marginBlock:16}}>
       {days.map(d=><div key={d.date} aria-label={ledgerLabel(d.date)+' · '+(d.paise ? formatINR(d.paise/100) : d.status)}
         style={{textAlign:'center',fontSize:12,fontWeight:600}}>
-        <div style={{borderRadius:11,display:'grid',placeItems:'center',height:34,marginBottom:4,
+        <div data-day-state={d.status} style={{borderRadius:11,display:'grid',placeItems:'center',height:34,marginBottom:4,
           background:d.status==='open'?'var(--bg-secondary)':d.paise?'#00654d':'#c7f4de',
           color:d.status==='open'?'var(--text)':d.paise?'#fff':'#064735',
           border:d.date===date?'2px solid var(--primary)':'1px solid var(--border)'}}>

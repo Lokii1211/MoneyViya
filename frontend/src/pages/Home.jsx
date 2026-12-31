@@ -3,12 +3,13 @@ import { ledgerDate } from '../lib/account'
 import { homeSummary, goalPlan } from '../lib/rhythm'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
+import './HomeOverview.css'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
 import { t } from '../lib/i18n'
-import { TrendingUp, TrendingDown, Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
+import { Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
 
 function getPeriod() {
   const h = new Date(Date.now() + 330*60000).getUTCHours()
@@ -122,7 +123,8 @@ export default function Home() {
     { icon: <BarChart3 size={18}/>,   label: 'Report',      to: '/report',    color: 'var(--viya-primary-400)' },
   ]
   const unpaidBills = bills.filter(b => b.status !== 'paid')
-  const anim = (d) => ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay: d } })
+  const reduceMotion = useReducedMotion()
+  const anim = (d) => reduceMotion ? {initial:false} : ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay: d } })
 
   return (
     <>
@@ -164,7 +166,20 @@ export default function Home() {
             </div>
           </div>
 
-          <DailyCheck week={week} available initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
+          <div className="home-overview">
+            <button className="today-tile" onClick={()=>nav('/budget')}>
+              <span>{moneyLeft<0?'Over today’s limit':'Left today'}</span>
+              <b key={moneyLeft}>{formatINR(Math.abs(moneyLeft))}</b>
+              <span className="today-meter"><i style={{width:Math.min(100,todaySpent/budget*100)+'%'}}/></span>
+              <small>{formatINR(todaySpent)} spent · {data.daily_budget?'Limit':'Default'} {formatINR(budget)}</small>
+            </button>
+            <button className="habit-tile" onClick={()=>nav('/habits')}>
+              <span>Today’s habits</span>
+              <b>{totalHabits ? todayDone+'/'+totalHabits : 'Start'}</b>
+              <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : 'Add a habit'}</small>
+            </button>
+          <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
+          </div>
 
           {/* Festival banner */}
           {festival && (
@@ -199,26 +214,6 @@ export default function Home() {
                   <ChevronRight size={14} className="brief-item-chevron" />
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Hero stat cards */}
-          <div className="stat-grid">
-            <div onClick={() => nav('/expenses')} className="hero-card green clickable">
-              <div className="stat-card-label">Left today</div>
-              <div className="num-m num-28" style={{ color: moneyLeft >= 0 ? '#fff' : '#FFB3B3' }}>
-                {formatINR(moneyLeft)}
-              </div>
-              <div className="stat-card-sub">
-                {moneyLeft >= 0 ? <TrendingUp size={12}/> : <TrendingDown size={12}/>} ₹{budget} daily budget
-              </div>
-              <div className="hero-orb" />
-            </div>
-            <div onClick={() => nav('/habits')} className="hero-card violet clickable">
-              <div className="stat-card-label">Today's Habits</div>
-              <div className="num-m num-28">{todayDone}/{totalHabits}</div>
-              <div className="stat-card-sub"><Flame size={12}/> {maxStreak}-day streak</div>
-              <div className="hero-orb" />
             </div>
           </div>
 

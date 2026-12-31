@@ -15,6 +15,25 @@ const features = [
   [Bell, 'Remember the due date', 'Keep rent, phone bills and recurring payments in one list. Set reminders before they slip your mind.'],
 ]
 
+function GoalPreview() {
+  const [days,setDays]=useState(30)
+  return <div className="goal-preview">
+    <label htmlFor="goal-days">Save ₹3,000 in {days} days</label>
+    <output htmlFor="goal-days" aria-live="polite"><b key={days}>{formatINR(3000/days)}</b> a day</output>
+    <input id="goal-days" type="range" min="0" max="4" step="1" value={[10,15,20,30,60].indexOf(days)}
+      aria-valuetext={days+' days'} onChange={e=>setDays([10,15,20,30,60][Number(e.target.value)])}/>
+  </div>
+}
+
+function FeatureSample({index,spent}) {
+  if (index===1) return <GoalPreview/>
+  if (index===0) return <div className="mini-receipt">
+    <span>Sample day</span><strong key={spent}>{formatINR(spent)} spent</strong>
+    <a href="#demo">Edit sample ↗</a>
+  </div>
+  return <div className="sample-reminder"><Bell size={18}/> <span>Example · Phone bill</span><strong>Tomorrow</strong></div>
+}
+
 export default function Landing() {
   const via=new URLSearchParams(location.search).get('utm_source')
   const signup='/auth?mode=register&utm_source='+(['tamil_demo','student_demo','github'].includes(via)?via:'home')
@@ -31,11 +50,15 @@ export default function Landing() {
     return ()=>observer.disconnect()
   },[])
   function tilt(event){
-    if(event.pointerType!=='mouse')return
+    if(event.pointerType!=='mouse'||!window.matchMedia('(min-width: 801px) and (prefers-reduced-motion: no-preference)').matches)return
     const node=event.currentTarget
+    if(node.motionFrame) cancelAnimationFrame(node.motionFrame)
+    const {clientX,clientY}=event
+    node.motionFrame=requestAnimationFrame(()=>{
     const box=node.getBoundingClientRect()
-    node.style.setProperty('--yaw',((event.clientX-box.left)/box.width-.5)*9+'deg')
-    node.style.setProperty('--pitch',(.5-(event.clientY-box.top)/box.height)*7+'deg')
+    node.style.setProperty('--yaw',((clientX-box.left)/box.width-.5)*9+'deg')
+    node.style.setProperty('--pitch',(.5-(clientY-box.top)/box.height)*7+'deg')
+    })
   }
   const [ids, setIds] = useState([0])
   const [sample, setSample] = useState(1)
@@ -55,14 +78,15 @@ export default function Landing() {
       <section className="viya-first">
         <div className="viya-pitch">
           <span className="viya-eyebrow">Personal finance for India</span>
-          <h1><span>Where did my</span><em>money go?</em></h1>
+          <h1><span><b>Where</b> <b>did</b> <b>my</b></span><em>money go?</em></h1>
           <p>From ₹20 tea to a ₹1,200 bill, log expenses in English, Hindi or Tanglish. See what’s left for today.</p>
           <Link className="viya-start" to={signup}>Start tracking free <ArrowRight size={20}/></Link>
           <small>No bank connection or card needed.</small>
           <p style={{marginTop:16,fontSize:15}}><a style={{textDecoration:"underline",fontWeight:600}} href="/daily-budget-calculator.html">Free daily budget calculator →</a></p>
         </div>
-        <div className="viya-try" id="demo" onPointerMove={tilt} onPointerLeave={e=>{e.currentTarget.style.removeProperty('--yaw');e.currentTarget.style.removeProperty('--pitch')}}>
+        <div className="viya-try" id="demo" onPointerMove={tilt} onPointerLeave={e=>{cancelAnimationFrame(e.currentTarget.motionFrame);e.currentTarget.style.removeProperty('--yaw');e.currentTarget.style.removeProperty('--pitch')}}>
           <div className="orbit" aria-hidden="true"></div>
+          <div className="viya-depth" aria-hidden="true"></div>
           <div className="coin coin-one" aria-hidden="true"><b>₹</b></div>
           <div className="coin coin-two" aria-hidden="true"><b>₹</b></div>
           <div className="viya-sheet">
@@ -73,7 +97,7 @@ export default function Landing() {
               <div className="viya-rail"><i style={{width: spent / 5 + '%'}}/></div>
               <div className="viya-meta"><span>{formatINR(spent)} spent</span><span>₹500 budget</span></div>
             </div>
-            <div className="viya-purchases">
+            <div className="viya-purchases" aria-label="Sample purchases">
               {ids.length === 0 && <p>Start with a sample purchase below.</p>}
               {ids.map(i => {
                 const { label, amount, icon:Icon } = samples[i]
@@ -98,7 +122,7 @@ export default function Landing() {
             <div className="week-rack" aria-label="Example of a seven day tracker">{['✓','₹0','✓','·','✓','₹0','·'].map((v,i)=><b key={i} className={v==='·'?'blank':''}>{v}</b>)}</div>
             <a href="/seven-day-challenge.html">Try the seven-day challenge ↗</a>
           </article>
-          {features.map(([Icon,title,copy]) => <article key={title}><Icon size={23}/><h3>{title}</h3><p>{copy}</p></article>)}</div>
+          {features.map(([Icon,title,copy],i) => <article key={title}><Icon size={23}/><h3>{title}</h3><p>{copy}</p><FeatureSample index={i} spent={spent}/></article>)}</div>
       </section>
       <section className="try-android" style={{padding:'28px 22px',borderRadius:24,background:'#d8f1df',marginBottom:40}}>
         <h2>Want to try Viya on Android?</h2>

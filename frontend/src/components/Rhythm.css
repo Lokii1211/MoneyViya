@@ -19,3 +19,8 @@
 @media(max-width:460px){.quest{padding:15px}.quest-grid{gap:8px}.quest h2{font-size:16px}.quest p{font-size:13px}}
 @media(max-width:340px){.quest-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.rhythm button,.quests button{transition:none;transform:none!important}}
+
+@media(prefers-reduced-motion:reduce){
+ .rhythm button,.quests button{transition:none}
+ .rhythm button:active,.quests button:active{transform:none}
+}

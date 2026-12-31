@@ -99,8 +99,8 @@
 @keyframes drift{50%{translate:0 -9px;rotate:5deg}}
 @keyframes pop-value{from{transform:translateY(5px) scale(.94);opacity:.55}}
 @media(prefers-reduced-motion:no-preference){
- .welcome h1 span,.welcome h1 em,.welcome .arrived{animation:word-in .62s cubic-bezier(.21,.77,.22,1) backwards}
- .welcome h1 em,.viya-bento .arrived:nth-child(2){animation-delay:.09s}
+ .welcome h1 b,.welcome h1 em,.welcome .arrived{animation:word-in .62s cubic-bezier(.21,.77,.22,1) backwards}
+ .viya-bento .arrived:nth-child(2){animation-delay:.09s}
  .viya-bento .arrived:nth-child(3){animation-delay:.17s}
  .welcome .coin{animation:drift 6s ease-in-out infinite}
  .welcome .coin-two{animation-delay:-2.3s}
@@ -132,3 +132,48 @@
  .welcome *{transition:none!important;animation:none!important}
  .welcome .viya-sheet{transform:none}
 }
+
+
+/* Motion never hides content when JS, animation or backdrop filters are unavailable. */
+.welcome h1 b{display:inline-block;font-weight:inherit}
+.welcome h1 em{position:relative;width:fit-content}
+.welcome h1 em::after{content:"";position:absolute;left:1%;bottom:-.06em;width:97%;height:.09em;border-radius:50%;border-top:.045em solid #95c95c;transform:rotate(-2deg);transform-origin:left}
+.welcome .viya-depth{position:absolute;inset:10% 12%;border:1px solid #fff7;border-radius:28px;background:linear-gradient(140deg,#d9ff984a,#ffffff13);transform:rotateZ(-7deg) rotateY(-15deg) translateZ(-32px);pointer-events:none}
+.welcome .viya-sheet{background:linear-gradient(126deg,#ffffffec,#e2fbe4cc);backdrop-filter:blur(18px) saturate(125%);-webkit-backdrop-filter:blur(18px) saturate(125%)}
+.welcome .coin{transition:transform .4s ease;transform:rotateZ(var(--turn)) rotateY(calc(var(--angle) + var(--yaw,0deg) * 2)) rotateX(calc(var(--pitch,0deg) * -2)) translateZ(10px)}
+.welcome .viya-bento article:not(.week-poster){display:flex;flex-direction:column;align-items:flex-start}
+.welcome .viya-bento article:not(.week-poster) p{margin-bottom:22px}
+.welcome .mini-receipt,.welcome .goal-preview,.welcome .sample-reminder{width:100%;margin-top:auto;padding:16px;background:#ffffffe0;border:1px solid #ffffffab;box-shadow:0 8px 18px #164e3410;border-radius:16px;font-size:14px;line-height:1.35}
+.welcome .goal-preview output,.welcome .mini-receipt strong{display:block;margin:6px 0;color:var(--ink)}
+.welcome .mini-receipt strong,.welcome .goal-preview b{font-weight:750;letter-spacing:-.045em;font-size:clamp(20px,2vw,26px);font-variant-numeric:tabular-nums}
+.welcome .mini-receipt a{font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.welcome .goal-preview input{display:block;width:100%;accent-color:#08684c;min-height:30px;cursor:pointer;margin:0}
+.welcome .sample-reminder{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.welcome .sample-reminder strong{margin-left:auto}
+.welcome .week-rack b{font-variant-numeric:tabular-nums}
+@supports not (backdrop-filter:blur(1px)){.welcome .viya-sheet{background:#eff9ee}}
+@keyframes underline-in{from{transform:scaleX(0) rotate(-2deg)}}
+@keyframes mark-day{from{opacity:.25;transform:scale(.87) translateY(4px)}}
+@media(prefers-reduced-motion:no-preference){
+ .welcome h1 b:nth-child(2){animation-delay:.07s}
+ .welcome h1 b:nth-child(3){animation-delay:.14s}
+ .welcome h1 em{animation-delay:.21s}
+ .welcome h1 em::after{animation:underline-in .5s .53s backwards ease-out}
+ .welcome .arrived .week-rack b{animation:mark-day .4s backwards}
+ .welcome .week-rack b:nth-child(2){animation-delay:.09s}
+ .welcome .week-rack b:nth-child(3){animation-delay:.18s}
+ .welcome .week-rack b:nth-child(4){animation-delay:.27s}
+ .welcome .week-rack b:nth-child(5){animation-delay:.36s}
+ .welcome .week-rack b:nth-child(6){animation-delay:.45s}
+ .welcome .week-rack b:nth-child(7){animation-delay:.54s}
+ .welcome .mini-receipt strong,.welcome .goal-preview b{display:inline-block;animation:pop-value .25s ease-out}
+ .welcome .mini-receipt strong{display:block}
+ .welcome .viya-bento article{transition:transform .22s ease,box-shadow .22s ease}
+ .welcome .viya-bento article:focus-within{box-shadow:0 10px 28px #092d2014}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .welcome .viya-bento article:hover{transform:translateY(-4px);box-shadow:0 12px 26px #16352312}
+}
+@media(max-width:800px){.welcome .viya-depth{inset:9% 13%;transform:rotateZ(-4deg)}}
+@media(max-width:520px){.welcome .viya-depth{inset:8% 11%}.welcome .sample-reminder{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.welcome .coin{transition:none}.welcome h1 em::after{animation:none}}
