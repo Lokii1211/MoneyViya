@@ -147,14 +147,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Check the full dependency tree
         working-directory: frontend
         run: |
           if npm audit --audit-level=moderate; then exit 0; fi
-          npm update vite vitest nanoid postcss source-map-js --package-lock-only --ignore-scripts --no-fund --no-audit
-          npm install @capacitor/ios@8.5.1 --package-lock-only --ignore-scripts --no-fund --no-audit
-          git diff --no-color -- package-lock.json
+          cp package.json "$RUNNER_TEMP/package.json"
+          cd "$RUNNER_TEMP"
+          npm pkg set "dependencies.@capacitor/ios=^8.5.1" "devDependencies.vite=^8.3.2" "devDependencies.vitest=^5.0.3"
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          node -e "for(const [k,v] of Object.entries(require('./package-lock.json').packages)) console.log('PACKAGE',JSON.stringify([k,v]))"
           npm audit --audit-level=moderate
 
   # ─── Stage 5: Deploy Staging (on main push) ───
