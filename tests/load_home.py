@@ -1,4 +1,4 @@
-"""Exercise authenticated dashboard reads on a disposable GitHub runner only.
+"""Exercise authenticated dashboard reads and concurrent check-in writes on a disposable GitHub runner only.
 Bridge PostgREST calls to real Postgres. No hosted API, remote network or production data.
 """
 import asyncio
@@ -70,16 +70,21 @@ def epoch(phone):
 
 
 def bridge(request, timeout):
-    assert request.full_url == 'https://fixture.invalid/rest/v1/rpc/viya_home'
-    phone = json.loads(request.data)['p_phone']
-    result = local.conn.execute('select public.viya_home(%s)::text',(phone,)).fetchone()[0]
+    payload = json.loads(request.data)
+    phone = payload['p_phone']
+    if request.full_url == 'https://fixture.invalid/rest/v1/rpc/viya_home':
+        result = local.conn.execute('select public.viya_home(%s)::text',(phone,)).fetchone()[0]
+    else:
+        assert request.full_url == 'https://fixture.invalid/rest/v1/rpc/viya_routine'
+        result = local.conn.execute('select public.viya_routine(%s,%s,%s)::text',
+                                    (phone,payload['p_action'],payload['p_value'])).fetchone()[0]
     return io.BytesIO(result.encode())
 
 
-def one(i):
+def submit(i, payload):
     phone = str(i).zfill(10)
     token = _session._generate_token(phone, 'test-'+str(i))
-    body = b'{"action":"home"}'
+    body = json.dumps(payload).encode()
     h = object.__new__(auth.handler)
     h.headers = {"Authorization":"Bearer "+token,"Content-Length":str(len(body))}
     h.rfile = io.BytesIO(body)
@@ -87,7 +92,11 @@ def one(i):
     h._respond = lambda code,data: response.extend((code,data))
     h.do_POST()
     assert response[0] == 200, response[0]
-    d = response[1]['dashboard']
+    return response[1]
+
+
+def one(i):
+    d = submit(i, {'action':'home'})['dashboard']
     assert d['name']=='Fixture '+str(i) and len(d['recent_transactions'])==12
     assert d['daily'] and all(day['paise']==4235 for day in d['daily'])
     assert d['goals'][0]['current_amount']==11.50 and d['habits'][0]['current_streak']==3
@@ -110,6 +119,48 @@ async def run(pool):
         raise next(e for e in results if isinstance(e,BaseException))
 
 
+async def mixed(pool):
+    # Half of the fixture users spent today, the other half have only earlier purchases.
+    with psycopg.connect(dsn) as db:
+        today = db.execute("select (now() at time zone 'Asia/Kolkata')::date::text").fetchone()[0]
+        db.execute("""delete from transactions where phone::int % 2 = 0
+                      and (created_at + interval '330 minutes')::date =
+                          (now() at time zone 'Asia/Kolkata')::date""")
+    loop = asyncio.get_running_loop()
+    latencies = []
+
+    async def call(i, action, task=None):
+        start = time.perf_counter()
+        result = await loop.run_in_executor(pool, submit, i, dict(action=action,task=task,value=today))
+        latencies.append(time.perf_counter()-start)
+        return result
+
+    async def session(i):
+        # Race two writes, then verify the dashboard view, undo and re-read.
+        expected = [today] if i % 2 == 0 else []
+        attempts = await asyncio.gather(call(i,'routine','no_spend'),call(i,'routine','no_spend'))
+        assert all(a['state']['noSpend'] == expected for a in attempts)
+        view = (await call(i,'home'))['dashboard']
+        assert view['name'] == 'Fixture '+str(i) and view['routine']['noSpend'] == expected
+        assert (await call(i,'routine','undo'))['state']['noSpend'] == []
+        assert (await call(i,'routine','read'))['state']['noSpend'] == []
+
+    start = time.perf_counter()
+    await asyncio.gather(*(session(i) for i in range(1,COUNT+1)))
+    elapsed = time.perf_counter()-start
+    assert len(latencies) == 5*COUNT
+    with psycopg.connect(dsn) as db:
+        assert db.execute('select count(*) from viya_private.daily_checks').fetchone()[0] == 0
+    p95 = sorted(latencies)[int(len(latencies)*.95)]
+    report = (f'{COUNT} concurrent simulated sessions, {len(latencies)} mixed handler calls, '
+              f'{elapsed:.2f}s, p95 {p95*1000:.0f}ms per call including queue, '
+              '40 workers, 0 residual check-ins. Isolated runner only.')
+    print(report)
+    with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
+        print(report,file=out)
+
+
 with patch.object(_session,'_active_epoch',epoch), patch.object(auth.urllib.request,'urlopen',bridge):
     with concurrent.futures.ThreadPoolExecutor(max_workers=40,initializer=connect) as pool:
         asyncio.run(run(pool))
+        asyncio.run(mixed(pool))
