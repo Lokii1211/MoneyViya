@@ -152,7 +152,8 @@ jobs:
         working-directory: frontend
         run: |
           if npm audit --audit-level=moderate; then exit 0; fi
-          npm audit fix --package-lock-only --ignore-scripts --no-fund || echo "Review any remaining advisories"
+          npm update vite vitest nanoid postcss source-map-js --package-lock-only --ignore-scripts --no-fund --no-audit
+          npm install @capacitor/ios@8.5.1 --package-lock-only --ignore-scripts --no-fund --no-audit
           git diff --no-color -- package-lock.json
           npm audit --audit-level=moderate
 
