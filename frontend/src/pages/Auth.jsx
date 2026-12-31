@@ -31,11 +31,7 @@ export default function Auth() {
       if (d.success) {
         login(phone, d.token, d.user)
         if (destination) return nav(destination,{replace:true})
-        if (!d.user?.onboarding_complete && !d.user?.persona) {
-          nav('/onboarding')
-        } else {
-          nav('/')
-        }
+        nav('/', {replace:true})
       }
       else setErr(d.message || 'Login failed')
     } catch { setErr('Network error') }
@@ -63,7 +59,7 @@ export default function Auth() {
   return (
     <div className="auth-screen">
       <div className="auth-box">
-        <img src="/logo.png" alt="Viya" className="auth-logo-img" />
+        <img src="/logo-192.png" alt="Viya" className="auth-logo-img" />
         <h1 className="auth-title">Viya</h1>
         <p className="auth-sub">Track your spending with Viya</p>
 

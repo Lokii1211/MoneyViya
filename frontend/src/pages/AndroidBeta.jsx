@@ -39,7 +39,7 @@ export default function AndroidBeta() {
     finally {setBusy(false)}
   }
   return <main id="beta-page" style={{maxWidth:620,margin:'auto',padding:'24px 20px 110px',lineHeight:1.6,color:'var(--text)'}}>
-    <Link to="/" style={{color:'inherit',fontWeight:700}}>← Viya</Link>
+    <Link to="/" style={{color:'inherit',fontWeight:700}}><img src="/logo-48.png" alt="" width="32" height="32" style={{borderRadius:9,verticalAlign:"middle",marginRight:8}}/>Viya</Link>
     <section className="card" style={{marginTop:18,padding:24}}>
       <Smartphone size={30}/><h1 style={{lineHeight:1.15,margin:'10px 0 16px'}}>Test Viya for Android</h1>
       <p>Spent ₹40 on tea? Log it. Spent nothing? Mark a no-spend day. See the last seven days together and choose a daily reminder.</p>

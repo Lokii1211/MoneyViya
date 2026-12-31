@@ -79,7 +79,7 @@ export default function Layout() {
           onClick={() => nav('/')}
           whileTap={{ scale: 0.97 }}
         >
-          <img src="/logo.png" alt="Viya" className="app-header-logo" />
+          <img src="/logo-192.png" alt="Viya" className="app-header-logo" />
           <span className="app-header-title">Viya</span>
         </motion.div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

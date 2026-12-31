@@ -1,7 +1,7 @@
-const CACHE_NAME = 'viya-v15';
+const CACHE_NAME = 'viya-v16';
 const STATIC_ASSETS = [
   '/',
-  '/logo.png',
+  '/logo-192.png',
   '/manifest.json'
 ];
 
@@ -64,8 +64,8 @@ self.addEventListener('push', event => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Viya', {
       body: data.body || '',
-      icon: '/logo.png',
-      badge: '/logo.png',
+      icon: '/logo-192.png',
+      badge: '/logo-192.png',
       vibrate: [200, 100, 200],
       data: data.url ? { url: data.url } : {}
     })
@@ -75,5 +75,10 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const url = event.notification.data?.url || '/';
-  event.waitUntil(clients.openWindow(url));
+  let target = new URL('/', self.location.origin)
+  try {
+    const candidate = new URL(url, self.location.origin)
+    if (candidate.origin === self.location.origin) target = candidate
+  } catch {}
+  event.waitUntil(clients.openWindow(target.href));
 });

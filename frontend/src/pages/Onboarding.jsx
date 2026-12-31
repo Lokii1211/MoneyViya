@@ -98,6 +98,21 @@ export default function Onboarding() {
     if (step > 0) setStep(step - 1)
   }
 
+  async function startToday() {
+    if (saving) return
+    setSaving(true)
+    setFailure('')
+    try {
+      const saved = await api.updateUser(phone, {onboarding_complete:true})
+      if (!saved) throw new Error()
+      setUser(saved)
+      nav('/expenses?add=1', {replace:true})
+    } catch {
+      setFailure('Could not start. Please check your connection and retry.')
+      setSaving(false)
+    }
+  }
+
   async function finish() {
     if (saving || !validate()) return
     setSaving(true)
@@ -173,13 +188,12 @@ export default function Onboarding() {
             exit="exit"
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="ob-check">
-              <Sparkles size={36} />
-            </div>
-            <h2>Welcome to Viya</h2>
-            <p className="ob-sub">
-              Set a savings goal and add your monthly income, or skip setup to log your first expense.
-            </p>
+            <img src="/logo-192.png" width="76" height="76" style={{borderRadius:21,marginBottom:20}} alt="Viya"/>
+            <h2>Start with one purchase</h2>
+            <p className="ob-sub">Enter what you spent today. You can set a daily limit or savings goal later.</p>
+            <button className="btn-primary" style={{marginTop:20,width:'100%'}} onClick={startToday} disabled={saving}>{saving?'Opening…':'Log my first expense'}</button>
+            <button className="btn-secondary" style={{marginTop:12,width:'100%'}} disabled={saving} onClick={next}>Set up my goals first</button>
+            {failure && <p role="alert">{failure}</p>}
           </motion.div>
         )}
 
@@ -364,10 +378,10 @@ export default function Onboarding() {
             <ChevronLeft size={18} /> Back
           </button>
         )}
-        {step < lastStep && (
-          <>{failure && <span role="alert">{failure}</span>}<button style={{fontSize:13,background:'none',border:0,color:'var(--text)'}} disabled={saving} onClick={finish}>Skip setup</button>
+        {step > 0 && step < lastStep && (
+          <>{failure && <span role="alert">{failure}</span>}<button style={{fontSize:13,background:'none',border:0,color:'var(--text)'}} disabled={saving} onClick={startToday}>Skip setup</button>
           <button className="btn-primary ob-next" onClick={next}>
-            {step === 0 ? 'Get Started' : 'Continue'} <ChevronRight size={18} />
+            Continue <ChevronRight size={18} />
           </button></>
         )}
         {step === lastStep && (

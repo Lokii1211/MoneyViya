@@ -331,7 +331,7 @@ export default function Chat() {
       <div className="chat-hdr">
         <button className="back-btn" onClick={() => nav(-1)} style={{ flexShrink: 0 }}><ArrowLeft size={20}/></button>
         <div className="chat-hdr-avatar">
-          <img src="/logo.png" alt="Viya" className="chat-hdr-img" />
+          <img src="/logo-192.png" alt="Viya" className="chat-hdr-img" />
           <div className="chat-hdr-dot" />
         </div>
         <div className="chat-hdr-info">
@@ -371,7 +371,7 @@ export default function Chat() {
           return (
             <div key={i} className={`chat-row ${m.role}`}>
               {m.role === 'assistant' && (
-                <img src="/logo.png" alt="Viya" className="chat-row-avatar" />
+                <img src="/logo-192.png" alt="Viya" className="chat-row-avatar" />
               )}
               <div className="chat-row-col">
                 {/* Action badges — show above the bubble */}
@@ -427,7 +427,7 @@ export default function Chat() {
         {/* Typing indicator */}
         {loading && (
           <div className="chat-row assistant">
-            <img src="/logo.png" alt="Viya" className="chat-row-avatar" />
+            <img src="/logo-192.png" alt="Viya" className="chat-row-avatar" />
             <div className="chat-bubble assistant chat-typing-bubble">
               <div className="chat-typing-dots">
                 {[0,1,2].map(i => <span key={i} className="typing-dot" style={{animationDelay:`${i*0.15}s`}} />)}

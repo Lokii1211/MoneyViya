@@ -9,6 +9,7 @@ routine = dict(today='2026-12-31',noSpend=[],joined=False,choice=None)
 goal = dict(id=1, name='Trip',icon='🎯',target_amount=100,current_amount=99.90,status='active',deadline='2027-01-15')
 errors = []
 seen = []
+purchases = []
 
 
 def fixture(route):
@@ -27,6 +28,15 @@ def fixture(route):
         if action=='register' and data.get('source') != 'friend_challenge':
             errors.append('Signup source missing')
         out.update(user=user,token='test-session')
+    if action=='data' and data.get('table')=='users':
+        if data.get('op')=='PATCH':
+            user.update(data['data'])
+        out['rows']=[user]
+    if action=='data' and data.get('table')=='transactions':
+        if data.get('op')=='POST':
+            assert data.get('requestId')
+            purchases.append(dict(**data['data'],id=1,created_at='2026-12-30T05:00:00'))
+        out['rows']=purchases
     if action=='home':
         out['dashboard'] = dict(**user,habits=[],recent_transactions=[],bills=[],reminders=[],goals=[],routine=routine,daily=[])
     if action=='routine':
@@ -99,6 +109,14 @@ with sync_playwright() as pw:
         expect(draft).to_have_value('Review\n\nLunch,180')
         expect(page.get_by_role('button',name='Send',exact=True)).to_be_visible()
         print('Attachment review passed without auto-send')
+        page.goto(ROOT+'/onboarding')
+        expect(page.locator('.ob-card img')).to_have_js_property('naturalWidth',192)
+        page.get_by_role('button',name='Log my first expense').click()
+        page.locator('input.big-input').fill('42.35')
+        page.get_by_role('button',name='Add Expense',exact=True).click()
+        expect(page.locator('input.big-input')).to_have_count(0)
+        assert len(purchases)==1 and purchases[0]['amount']==42.35
+        print('New icon, quick start and first expense passed')
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')
     except Exception:

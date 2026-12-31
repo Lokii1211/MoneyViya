@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 
+// Retire deprecated on-device caches, including the old SMS import retry queue.
+try {
+  for (const key of ['viya-finance','viya_sms_retry_queue','mv_user']) localStorage.removeItem(key)
+} catch { /* The browser may prevent storage access. */ }
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

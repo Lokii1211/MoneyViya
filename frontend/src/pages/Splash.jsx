@@ -6,7 +6,7 @@ import { motion } from 'framer-motion'
  * Background: var(--bg) which is #050508 in dark mode (matches Capacitor splash config)
  * Center: Viya logo with fade-in + breathing/pulsing animation
  * "Viya" text with gradient
- * "AI Life & Wealth Partner" subtitle
+ * "Daily expense tracker" subtitle
  * Auto-dismisses after 2 seconds via onComplete prop
  * Uses CSS classes + framer-motion, NO inline colors
  */
@@ -26,7 +26,7 @@ export default function Splash({ onComplete }) {
         transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       >
         <motion.img
-          src="/logo.png"
+          src="/logo-192.png"
           alt="Viya"
           className="splash-logo"
           animate={{ scale: [1, 1.06, 1] }}
@@ -51,7 +51,7 @@ export default function Splash({ onComplete }) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, delay: 0.5, ease: [0.22, 1, 0.36, 1] }}
       >
-        AI Life & Wealth Partner
+        Daily expense tracker
       </motion.p>
 
       {/* Fade-out before dismissal */}

@@ -33,7 +33,7 @@ for image in res.glob("drawable*/splash.png"):
 </layer-list>''')
 (res / "drawable/ic_stat_notify.xml").write_text('''<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-  <path android:fillColor="#FFFFFFFF" android:pathData="M2,4 L7,4 L12,15 L17,4 L22,4 L14,21 L10,21 Z"/>
+  <path android:fillColor="#FFFFFFFF" android:pathData="M2,8 L7,8 L11,15 L17,6 L22,6 L14,20 Q11,23 9,20 Z M9,6 A2.3,2.3 0,1 0,13.6,6 A2.3,2.3 0,1 0,9,6"/>
 </vector>''')
 for name in ['ic_launcher','ic_launcher_round']:
     adaptive = res / 'mipmap-anydpi-v26' / (name + '.xml')

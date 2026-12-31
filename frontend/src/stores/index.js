@@ -12,13 +12,13 @@ export const useUserStore = create(persist((set, get) => ({
     const clean = phone.replace(/[+\s]/g, '').replace(/^91(?=\d{10}$)/, '').slice(-10)
     localStorage.setItem('mv_phone', clean)
     localStorage.setItem('mv_token', token)
-    localStorage.setItem('mv_user', JSON.stringify(user || {}))
+    localStorage.removeItem('mv_user')
     set({ phone: clean, token, user, isLoggedIn: true })
   },
   logout: () => {
     cancelDaily().catch(()=>{})
     for (const k of Object.keys(localStorage)) {
-      if (k.startsWith('mv_') || k === 'viya-finance') localStorage.removeItem(k)
+      if (k.startsWith('mv_') || k === 'viya-finance' || k === 'viya_sms_retry_queue') localStorage.removeItem(k)
     }
     useFinanceStore.setState(useFinanceStore.getInitialState(), true)
     useChatStore.getState().clearChat()
@@ -39,7 +39,7 @@ export const useUserStore = create(persist((set, get) => ({
   completeOnboarding: () => set({ onboardingCompleted: true }),
 }), { name: 'viya-user', partialize: ({theme,language,phone,token,isLoggedIn}) => ({theme,language,phone,token,isLoggedIn}) }))
 
-export const useFinanceStore = create(persist((set, get) => ({
+export const useFinanceStore = create((set, get) => ({
   transactions: [], goals: [], monthlyIncome: 0, monthlyExpenses: 0, dailyBudget: 0,
   setTransactions: (t) => set({ transactions: t }),
   addTransaction: (t) => set(s => ({ transactions: [t, ...s.transactions] })),
@@ -52,7 +52,7 @@ export const useFinanceStore = create(persist((set, get) => ({
   setMonthlyExpenses: (v) => set({ monthlyExpenses: v }),
   getTodaySpent: () => totals(get().transactions).todaySpent,
   getMonthSpent: () => totals(get().transactions).expense,
-}), { name: 'viya-finance' }))
+}))
 
 export const useChatStore = create((set) => ({
   messages: [], isTyping: false,
