@@ -14,7 +14,7 @@ env:
 jobs:
   # ─── Stage 1: Lint & Type Check ───
   lint:
-    name: 🔍 Lint & Format
+    name: 🔍 Lint findings (advisory)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -28,10 +28,20 @@ jobs:
         run: pip install ruff bandit
 
       - name: Run Ruff (Python lint)
-        run: ruff check frontend/api ml tests --config pyproject.toml || true
+        run: |
+          ruff check frontend/api ml tests --config pyproject.toml || {
+            code=$?
+            if [ "$code" -ne 1 ]; then exit "$code"; fi
+            echo "::warning::Ruff reported findings. Check the lint log."
+          }
 
       - name: Run Bandit (security scan)
-        run: bandit -r frontend/api -ll || true
+        run: |
+          bandit -r frontend/api -ll || {
+            code=$?
+            if [ "$code" -ne 1 ]; then exit "$code"; fi
+            echo "::warning::Bandit reported findings. Check the lint log."
+          }
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
@@ -40,11 +50,20 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install frontend deps
-        run: cd frontend && npm ci
+      - name: Install lint tools for the flat config
+        working-directory: frontend
+        run: |
+          npm ci --ignore-scripts
+          npm install --no-save --ignore-scripts --no-audit --no-fund eslint@9 @eslint/js@9 globals@16 eslint-plugin-react-hooks@7 eslint-plugin-react-refresh@0.4
 
       - name: ESLint
-        run: cd frontend && npx eslint src/ || true
+        working-directory: frontend
+        run: |
+          ./node_modules/.bin/eslint src/ || {
+            code=$?
+            if [ "$code" -ne 1 ]; then exit "$code"; fi
+            echo "::warning::ESLint reported findings. Check the lint log."
+          }
 
   # ─── Stage 2: Backend Tests ───
   backend-test:
@@ -156,26 +175,31 @@ jobs:
     needs: [backend-test, frontend-build, security]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
+      - name: Check optional preview configuration
+        id: preview
+        env:
+          CONFIGURED: ${{ secrets.VERCEL_TOKEN != '' && secrets.VERCEL_ORG_ID != '' && secrets.VERCEL_PROJECT_ID != '' }}
+        run: |
+          echo "enabled=$CONFIGURED" >> "$GITHUB_OUTPUT"
+          if [ "$CONFIGURED" != true ]; then
+            echo "Optional staging skipped. Production uses the Vercel Git integration." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - uses: actions/checkout@v7.0.1
+        if: steps.preview.outputs.enabled == 'true'
 
       - name: Download frontend build
+        if: steps.preview.outputs.enabled == 'true'
         uses: actions/download-artifact@v8.0.2
         with:
           name: frontend-dist
           path: frontend/dist/
 
       - name: Deploy to Vercel (staging)
-        id: staging
+        if: steps.preview.outputs.enabled == 'true'
         uses: amondnet/vercel-action@v25
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
           vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
           working-directory: ./
-        continue-on-error: true
-
-      - name: Report optional staging deployment
-        if: always()
-        run: |
-          echo "Staging action result is ${{ steps.staging.outcome }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Production is managed by the Vercel Git integration." >> "$GITHUB_STEP_SUMMARY"
