@@ -94,7 +94,7 @@ The entry point is [the voluntary tester list](https://heyviya.vercel.app/androi
 
 Recruit 20 volunteers as a buffer. Ask which step was unclear after day one and whether they came back on day seven. Use voluntary feedback only. Test whether people remember small purchases better with the opt-in reminder. Look for repeat usage before promoting Plus. A useful outcome is three recorded days in the first week. Survey the price after the second week. Count agreement separately from real purchases.
 
-## Money coach • 5.5.0
+## Money coach • 5.5.1
 
 Open Chat and try “Bike ₹60k vaanganum in 6 months, salary ₹30k, expenses ₹22k”. The cost gap is ₹2,000 a month. Eight months fits those inputs. Review the target and dates before saving. The daily instalment uses the days remaining in India, including today, rounded up to the paise. Monthly estimates assume equal instalments, no interest or price changes and that entered costs include other commitments. Prior-month transactions only fill empty inputs when requested.
 
@@ -107,7 +107,7 @@ The local planner can ask Groq for missing fields in the latest message. It does
 Use the existing Viya listing for `com.heyviya.app`. Retire any artifacts built for a different package. Resolve the removal in Play Console and check the upload certificate before sending the next closed test for review. Never open a replacement listing to bypass enforcement.
 
 
-1. Download the Viya-Android artifact for the intended GitHub commit. Verify its digest and SHA256SUMS. The debug APK is for isolated QA only. It uses production APIs. The unsigned bundle requires the existing upload key. Keep credentials outside git and verify the certificate against Play Console. Check package com.heyviya.app and version code 50500 against prior releases.
+1. Download the Viya-Android artifact for the intended GitHub commit. Verify its digest and SHA256SUMS. The debug APK is for isolated QA only. It uses production APIs. The unsigned bundle requires the existing upload key. Keep credentials outside git and verify the certificate against Play Console. Check package com.heyviya.app and version code 50501 against prior releases.
 2. Follow the [listing checklist](../PLAY_STORE_LISTING.md) and [web deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111). Run a small internal test first. Test Android back navigation, small screens, TalkBack, permissions, reminder timing after restart, sign-out cancellation and India midnight rollover.
 3. For personal accounts created after 13 November 2023, [Google’s closed test rules](https://support.google.com/googleplay/android-developer/answer/14151465) require at least 12 testers continuously opted in for 14 days before applying for production access. Confirm account-specific eligibility in Console. Record feedback, changes and testing evidence.
 4. Confirm [payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) before adding a digital subscription. Test purchase, restore, cancellation, grace period, revocation and refunds. Compare net revenue with provider and support costs.

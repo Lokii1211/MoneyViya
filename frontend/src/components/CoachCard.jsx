@@ -63,7 +63,7 @@ function GoalState({goal}){
   </div>
 }
 
-export default function CoachCard({draft,phone}){
+export default function CoachCard({draft,phone,openPlans}){
   const [f,set]=useState(draft)
   const [saved,finish]=useState(null)
   const [error,warn]=useState('')
@@ -71,6 +71,11 @@ export default function CoachCard({draft,phone}){
   const lock=useRef(false)
   const request=useRef(null)
   const {kind}=f
+  useEffect(()=>{
+    if(kind!=='plan'||saved||busy||!openPlans)return
+    openPlans.set(draft,f)
+    return ()=>{openPlans.delete(draft)}
+  },[draft,f,kind,saved,busy,openPlans])
   const plan=kind==='plan'?forecast(f):null
   const amount=rupees(f.amount)
   const room=monthlyRoom(f.income,f.cost)

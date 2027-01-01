@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest'
-import {actionFor,parseCoach,forecast,rupees,refinePlan,remindTime,calendarInvite,monthlyRoom,encouragement,deadlineFor} from '../lib/coach'
+import {continuePlan,actionFor,parseCoach,forecast,rupees,refinePlan,remindTime,calendarInvite,monthlyRoom,encouragement,deadlineFor} from '../lib/coach'
 
 it('builds a plan from Tanglish without inventing income or spending',()=>{
   const draft=parseCoach('Bike ₹60,000 vaanganum in 6 months, salary 30k, expenses ₹22,000')
@@ -51,4 +51,31 @@ it('keeps private details out of daily reminders and handles midnight',()=>{
   expect(ics).toContain('RRULE:FREQ=DAILY')
   expect(ics).not.toMatch(/₹|salary|balance/i)
   expect(()=>calendarInvite('27:01')).toThrow()
+})
+it('recognises purchase names and asks for missing prices without an AI service',()=>{
+  expect(parseCoach('Guitar vaanganum in 4 months')).toMatchObject({name:'Guitar',count:4,target:''})
+  expect(parseCoach('Enakku oru washing machine 25k vanganum in 5 months')).toMatchObject({name:'Washing machine',target:25000,count:5})
+  expect(parseCoach('எனக்கு ஒரு கிட்டார் வாங்கணும் 4 மாதம்')).toMatchObject({name:'கிட்டார்',count:4,target:''})
+  expect(parseCoach('Enakku enna vaanganum?').name).toBe('')
+})
+it('understands amounts before salary and expense labels and keeps a missing price blank',()=>{
+  expect(parseCoach('30k salary, 22k selavu, guitar 60k vaanganum 6 months')).toMatchObject({income:30000,cost:22000,target:60000,name:'Guitar'})
+  expect(parseCoach('30k salary 22k selavu evlo save pananum')).toMatchObject({income:30000,cost:22000,target:''})
+  expect(parseCoach('Bike 60k salary 30k expenses 22k 6 months')).toMatchObject({income:30000,cost:22000,target:60000})
+})
+it('offers confirmation only for actual Tanglish contributions',()=>{
+  expect(parseCoach('Bike ku 1500 save panniten')).toMatchObject({kind:'progress',amount:1500})
+  expect(parseCoach('Bike ku 1500 save panniten?').kind).not.toBe('progress')
+  expect(parseCoach('Bike ku 1500 save pannanum').kind).toBe('plan')
+})
+it('keeps short replies local to a single editable plan without logging anything',()=>{
+  const draft=parseCoach('Guitar vaanganum in 4 months')
+  const priced=continuePlan(draft,'12k')
+  expect(priced).toMatchObject({kind:'plan',name:'Guitar',target:12000,count:4})
+  expect(continuePlan(priced,'salary 30k').income).toBe(30000)
+  expect(continuePlan(priced,'selavu 20k').cost).toBe(20000)
+  expect(continuePlan(priced,'in 2 weeks')).toMatchObject({period:'days',count:14})
+  for(const text of ['35k','Saved 200 for bike','Spent 200','Bike 50k in 3 months','daily read for 2 days','-200','salary 30k?'])expect(continuePlan(priced,text)).toBeNull()
+  expect(continuePlan(undefined,'12k')).toBeNull()
+  expect(continuePlan({kind:'entry'},'12k')).toBeNull()
 })

@@ -1,3 +1,4 @@
+import { continuePlan } from '../lib/coach'
 import CoachCard from '../components/CoachCard'
 import { coachReply } from '../lib/coachReply'
 import { viyaFetch } from '../lib/platform'
@@ -111,6 +112,7 @@ export default function Chat() {
   const nav = useNavigate()
   const [messages, setMessages] = useState([])
   const sending=useRef(false)
+  const openPlans=useRef(new WeakMap())
   const [fileNotice, setFileNotice] = useState('')
   const readingFile = useRef(false)
   const [input, setInput] = useState('')
@@ -246,9 +248,13 @@ export default function Chat() {
     setLoading(true)
 
     try {
-      const coached=await coachReply(msg,phone,user)
+      const last=messages.at(-1)?.draft
+      const updated=continuePlan(openPlans.current.get(last),msg)
+      const coached=updated
+        ?{draft:updated,reply:!updated.target?'What’s the total price? Try “₹12k”.':!updated.count?'How long do you have? Try “6 months”.':'Plan updated. Check the numbers before saving.'}
+        :await coachReply(msg,phone,user)
       if(coached){
-        setMessages(prev=>[...prev.slice(0,-1),{...userMsg,privatePlan:true},{
+        setMessages(prev=>[...prev.slice(0,-1).map(m=>updated&&m.draft===last?{...m,draft:null}:m),{...userMsg,privatePlan:true},{
           role:'assistant',content:coached.reply,draft:coached.draft,privatePlan:true,time:new Date().toISOString()}])
         return
       }
@@ -407,7 +413,7 @@ export default function Chat() {
                   )}
                   <div dangerouslySetInnerHTML={{ __html: fmt(m.content) }} />
                 </div>
-                {m.draft&&<CoachCard draft={m.draft} phone={phone}/>}
+                {m.draft&&<CoachCard draft={m.draft} phone={phone} openPlans={openPlans.current}/>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: m.role === 'assistant' ? 'flex-start' : 'flex-end', gap: 8 }}>
                   <div className={`chat-time ${m.role}`}>
                     {m.time ? timeAgo(m.time) : ''}

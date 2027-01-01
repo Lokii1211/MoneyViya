@@ -67,6 +67,21 @@ const labelPatterns=[
  ['cost',/\b(?:expenses?|spending|bills|cost of living|selavu|spend)\b\s*(?:is|are|of|:|=)?\s*$/i],
  ['saved',/\b(?:already saved|saved|already have|set aside)\b\s*(?:is|:|=)?\s*$/i]
 ]
+// Capture a stated item even when the network is unavailable. Skip ambiguous clauses.
+function purchaseName(text){
+  const clause=text.split(/(?:\bva?anga\w*|வாங்க)/i,1)[0]
+  if(clause===text)return ''
+  const item=clause.replace(durationPattern,' ').replace(amountPattern,' ').split(/[,;.!?]/).pop()
+    .replace(/\b(?:naan|nan|na|enaku|enakku|oru|in|within|la|ku|for|worth|rs|inr)\b|எனக்கு|ஒரு/gi,' ')
+    .replace(/\s+/g,' ').trim()
+  if(!/^[\p{L}\p{M}][\p{L}\p{M} '-]{1,45}$/u.test(item)||/\b(?:salary|income|expenses?|selavu|saved|save|and|or|evlo|evalo|need|want|enna|ithu)\b/i.test(item))return ''
+  return item
+}
+const trailingLabels=[
+  ['income',/^\s*(?:monthly\s+)?(?:salary|income|sambalam|சம்பளம்)(?=\s|[,?.]|$)/i],
+  ['cost',/^\s*(?:monthly\s+)?(?:expenses?|selavu|செலவு)(?=\s|[,?.]|$)/i],
+  ['saved',/^\s*(?:already saved|saved|save panniten)(?=\s|[,?.]|$)/i]
+]
 export function parseCoach(message,goals=[]){
   const text=message.trim()
   if(!text||text.length>600)return null
@@ -78,7 +93,7 @@ export function parseCoach(message,goals=[]){
   const matching=goals.filter(g=>g.status==='active'&&g.name&&text.toLowerCase().includes(g.name.toLowerCase()))
   const actual=/\b(saved|contribute|contributed|put aside|add|set aside|save pannen|save panniten)\b/i.test(text)
   const single=amounts.length===1 && !/[-−]\s*(?:₹\s*)?\d|\d\s*%/.test(stripped)?rupees(amounts[0][0]):null
-  const clear=!hypothetical.test(text)&&!duration&&!reminder
+  const clear=!hypothetical.test(text.replace(/\bsave (?:pannen|panniten)\b/gi,'saved'))&&!duration&&!reminder
   if(/^(?:give me my )?(?:daily brief|morning briefing|monthly summary)$/i.test(text))return {kind:'summary'}
   if(actual&&clear&&single&&(matching.length||/\b(goal|saved|contribute|save pannen|save panniten)\b/i.test(text))){
     return {kind:'progress',amount:single,goalId:matching.length===1?matching[0].id:null}
@@ -98,16 +113,34 @@ export function parseCoach(message,goals=[]){
   if(/\b(?:spent|paid|bought|received|earned)\b/i.test(text)&&!duration&&!/save|goal|buy|plan|want|afford/i.test(text))return {kind:'summary'}
   const period=duration&&/day|naal|நாள்|week/i.test(duration[2])?'days':'months'
   const count=duration?+duration[1]*(/week/i.test(duration[2])?7:/year/i.test(duration[2])?12:1):''
-  let name=text.match(common)?.[0] || ''
+  let name=purchaseName(text)||text.match(common)?.[0] || ''
   const explicit=text.match(/(?:create goal:?|save for|saving for|want to buy|buy a|buy an|buy)\s+([a-z][a-z ']{1,34}?)(?=\s+(?:in|by|for|within|worth|costs?)\b|\s*[₹\d,?.]|$)/i)
   if(explicit)name=explicit[1].trim().replace(/^an? /i,'')
   const draft={kind:'plan',name:name?name[0].toUpperCase()+name.slice(1):'',target:'',cost:'',income:'',saved:'',count,period,time}
   const unlabeled=[]
-  for(const m of amounts){
+  // Read suffixes from the right. In "Bike 60k salary 30k" salary goes
+  // with 30k, but "30k salary 22k selavu" has two suffixes.
+  const suffixes=[]
+  for(let i=amounts.length-1;i>=0;i--){
+    const m=amounts[i]
+    const end=m.index+m[0].length
+    const span=stripped.slice(end,amounts[i+1]?.index)
+    const prefix=stripped.slice(i?amounts[i-1].index+amounts[i-1][0].length:0,m.index)
+    const prefixOnly=labelPatterns.some(([,rx])=>rx.test(prefix)) && (i===0||/[,;:]/.test(prefix))
+    if(prefixOnly)continue
+    for(const [key,rx] of trailingLabels){
+      const suffix=span.match(rx)?.[0]
+      if(!suffix)continue
+      if(amounts[i+1] && span.trim()===suffix.trim() && !suffixes[i+1])break
+      suffixes[i]={key,end:end+suffix.length}
+      break
+    }
+  }
+  for(const [index,m] of amounts.entries()){
     const num=rupees(m[0])
     if(!num)continue
-    const prefix=stripped.slice(0,m.index)
-    const label=labelPatterns.find(([,rx])=>rx.test(prefix))?.[0]
+    const prefix=stripped.slice(suffixes[index-1]?.end??0,m.index)
+    const label=suffixes[index]?.key||labelPatterns.find(([,rx])=>rx.test(prefix))?.[0]
     if(label)draft[label]=num
     else unlabeled.push(num)
   }
@@ -166,4 +199,23 @@ export function monthlyRoom(income,cost){
   const outgo=String(cost)==='0'?0:rupees(cost)
   if(take===null||outgo===null)return null
   return (cents(take)-cents(outgo))/100
+}
+
+// Only continue the latest open draft. Each reply must specify exactly one field.
+export function continuePlan(previous,message){
+  if(previous?.kind!=='plan'||!message||message.length>90)return null
+  const text=message.trim()
+  const price=rupees(text)
+  if(price&&!previous.target)return {...previous,target:price}
+  const duration=text.match(durationPattern)
+  if(duration&&!text.replace(durationPattern,'').replace(/^(?:in|within|for|la)\s*$/i,'').trim()){
+    const d=parseCoach(text)
+    if(d?.count)return {...previous,count:d.count,period:d.period}
+  }
+  const part=text.match(/^(salary|income|sambalam|selavu|expenses?|already saved|price|target|cost)\s*(?:is|:|=)?\s*(.+)$/i)
+  if(!part)return null
+  const amount=rupees(part[2])
+  if(!amount)return null
+  const key=/salary|income|sambalam/i.test(part[1])?'income':/selavu|expense/i.test(part[1])?'cost':/saved/i.test(part[1])?'saved':'target'
+  return {...previous,[key]:amount}
 }

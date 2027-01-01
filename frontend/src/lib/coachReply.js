@@ -42,7 +42,10 @@ export async function coachReply(text,phone,user){
     if((!draft.name||!draft.target)&&text.length>10&&!/^plan a purchase$/i.test(text))draft=await extract(text,draft)
     const profile=!draft.income&&Number(user?.monthly_income)>0
     if(profile)draft.income=user.monthly_income
-    return {draft,reply:(tamil?'Target, evlo save pannirukkeenga, ethana months-nu check pannunga. Monthly selavu kudutha evlo earn pannanum-nu kaatren.':'Check the price, savings and timeline. Add your full monthly costs to see the take-home pay you’d need.')+
+    const missing=!draft.target
+      ?(tamil?'Idhoda total price evlo? Chat-la amount mattum sollunga.':'What will it cost? Reply with the price or enter it below.')
+      :!draft.count?(tamil?'Ethana naal illa maasam la vaanganum?':'How many days or months do you have?'):''
+    return {draft,reply:missing+(missing?' ':'')+(tamil?'Target, evlo save pannirukkeenga, ethana months-nu check pannunga. Monthly selavu kudutha evlo earn pannanum-nu kaatren.':'Check the price, savings and timeline. Add your full monthly costs to see the take-home pay you’d need.')+
       (profile?' I used the income in your profile. Edit it if it changed.':'')}
   }
   if(draft.kind==='entry')return {draft,reply:'Please check this entry before logging it. Nothing has been saved yet.'}

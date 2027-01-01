@@ -260,6 +260,15 @@ with sync_playwright() as pw:
         expect(plan.get_by_label('Total price ₹')).to_have_value('')
         assert model_requests==[{'message':'Guitar vaanganum in 4 months'}]
         assert len(purchases)==2
+        plan.get_by_label('Already saved ₹').fill('2000')
+        ask('14k')
+        expect(plan.get_by_label('Goal name')).to_have_value('Guitar')
+        expect(plan).to_contain_text('₹3,000/month')
+        ask('6 months')
+        expect(plan).to_contain_text('₹2,000/month')
+        ask('selavu 21k')
+        expect(plan).to_contain_text('₹23,000/month')
+        assert len(model_requests)==1 and len(coach_goals)==1 and len(purchases)==2
         screen('coach')
         print('Coach plan, duplicate, contribution, income, daily reminder and grounded AI passed')
         store_previews(browser, ctx.storage_state())
