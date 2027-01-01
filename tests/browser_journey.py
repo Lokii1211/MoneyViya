@@ -249,7 +249,7 @@ with sync_playwright() as pw:
         page.get_by_role('button',name='Start Recording').click()
         page.get_by_role('button',name='Review text').click()
         expect(draft).to_have_value('today expenses')
-        draft.fill('first line\\nsecond line\\nthird line')
+        draft.fill('first line\nsecond line\nthird line')
         assert draft.bounding_box()['height']>70
         draft.fill('')
         assert draft.bounding_box()['height']<=50
