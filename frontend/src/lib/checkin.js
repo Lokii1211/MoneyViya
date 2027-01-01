@@ -10,7 +10,7 @@ export function streakDays(entries,now=new Date()){
   return count
 }
 export function logCoverage(d){
-  return (['water_glasses','steps','calories','sleep_hours'].filter(k=>Number(d[k])>0).length+(d.mood?1:0))*20
+  return (['water_glasses','steps','calories','sleep_hours'].filter(k=>Number(d[k])>0).length+(validLog('mood',d.mood)?1:0))*20
 }
 export function validLog(field,value){
   if(field==='mood')return ['great','good','okay','low','sad'].includes(value)
@@ -42,4 +42,11 @@ export function nextReminder(r,now=new Date()){
     when.setDate(when.getDate()+1)
   }
   return null
+}
+
+export function budgetUsage(spent,budget){
+  const used=Math.round(spent*100),limit=Math.round(budget*100)
+  const pct=limit>0?Math.round(used*100/limit):null
+  return {pct,over:limit>0&&used>limit,remaining:limit>0?(limit-used)/100:null,
+    width:Math.min(100,pct??0)}
 }

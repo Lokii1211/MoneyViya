@@ -4325,3 +4325,39 @@ html:not([lang="en"]) .qa-btn-label{white-space:normal;line-height:1.4}
 .viya-week-card progress{width:100%;height:9px;accent-color:#dafa9b}
 .bottom-nav .nav-item{flex:1;min-width:0;padding-inline:2px}
 .app-shell .bottom-nav{flex-shrink:0}
+html:not([lang="en"]) .home-overview .habit-tile .habit-start{font-size:18px;line-height:1.45;letter-spacing:0}
+html:not([lang="en"]) .today-scene h2{font-size:23px;letter-spacing:0}
+html:not([lang="en"]) .home-overview button small{display:block}
+.app-shell .hl-hero,.app-shell .hb-hero-card{background:linear-gradient(123deg,#063a30,#115744);color:#fff}
+.app-shell .hl-hero .hl-hero-label,.app-shell .hl-hero .hl-hero-sub,.app-shell .hb-hero-card .hb-hero-stat-label{color:#f1fff7}
+.app-shell .hl-hero .hl-vital-btn{color:#d4fc95}
+[data-theme=light] .app-shell :is(.btn-primary,.dbc-set-btn,.hb-vital-add){background:#086348;color:white}
+[data-theme=light] .app-shell :is(.hl-metric-card,.dbc-card,.budget-overview,.budget-cat-card,.rm-item,.hb-item){border:1px solid #dae6df;box-shadow:0 3px 12px #13342c06}
+
+/* Keep the conversation scrollable independently of the composer. */
+.chat-root .coach-shortcuts{overflow-x:auto;align-items:stretch;scroll-snap-type:x proximity;padding:9px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.chat-root .coach-shortcuts button{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;min-height:40px;padding:6px 13px;border-radius:22px}
+.chat-root .coach-shortcuts button:first-child{background:#d8f798;color:#143429}
+.chat-root .chat-bar{display:grid;grid-template-columns:40px 40px minmax(0,1fr) 42px;align-items:end;backdrop-filter:blur(15px);padding:10px;flex-shrink:0}
+.chat-root .chat-bar :is(.chat-bar-btn,.chat-bar-send){width:40px;height:40px;margin-bottom:2px}
+.chat-root .chat-bar-input-wrap{padding:1px 4px}
+.chat-root textarea.chat-bar-input{box-sizing:border-box;line-height:24px;max-height:106px;min-height:40px;margin:0}
+.chat-root .chat-bubble{overflow-wrap:anywhere}
+.chat-root .voice-transcript{max-height:25dvh;overflow:auto}
+.circles{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start;line-height:1.5}
+.circles a,.circle-actions button{display:flex;align-items:center;gap:7px;color:var(--text);text-decoration:none;font-weight:650}
+.circles .card,.circle-hero{display:grid;gap:12px;padding:18px;border-radius:22px;margin:0}
+.circles h1,.circles h2,.circles p{margin:0;overflow-wrap:anywhere}
+.circle-hero{color:#fff;background:radial-gradient(ellipse at 100% 0%,#2f876a,transparent 65%),#073b31;box-shadow:0 12px 32px #06382e19}
+.circle-hero h1{font-size:clamp(24px,6vw,32px);letter-spacing:-.035em}
+.circle-hero p{color:#e0f2ed}
+.circle-hero div,.circle-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.circle-hero span,.circle-actions :is(button,a){padding:12px;border-radius:16px;font-size:14px}
+.circle-hero span{background:#ffffff12;border:1px solid #ffffff2b;backdrop-filter:blur(14px)}
+.circle-hero b{display:block;color:#dcfb91;font-size:26px;font-variant-numeric:tabular-nums}
+.circle-actions :is(button,a){border:1px solid var(--border);background:var(--surface);cursor:pointer;justify-content:center;min-height:48px;transition:transform .15s}
+.circle-actions :is(button,a):active{transform:scale(.975)}
+.circle-actions svg{flex:none}
+.circles .form-input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+.circles :is(p,label){font-size:14px}
+@media(max-width:360px){.circle-actions :is(button,a){padding:7px;font-size:13px}}

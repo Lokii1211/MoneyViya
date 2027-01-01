@@ -11,6 +11,7 @@ errors = []
 seen = []
 purchases = []
 coach_goals = []
+connections=[]
 model_requests = []
 
 
@@ -42,6 +43,13 @@ def fixture(route):
             assert data.get('requestId')
             purchases.append(dict(**data['data'],id=1,created_at='2026-12-30T05:00:00'))
         out['rows']=purchases
+    if action=='data' and data.get('table')=='family_connections':
+        if data['op']=='POST':
+            assert data['data']['connection_type']=='family'
+            connections.append(dict(**data['data'],id='c1'))
+            out['rows']=connections
+        elif 'owner_phone=eq.' in data['params']:
+            out['rows']=connections
     if action=='home':
         out['dashboard'] = dict(**user,habits=[],recent_transactions=[],bills=[],reminders=[],goals=[],routine=routine,daily=[])
     if action=='routine':
@@ -224,6 +232,28 @@ with sync_playwright() as pw:
         def ask(text):
             draft.fill(text)
             page.get_by_role('button',name='Send',exact=True).click()
+        for question,answer in [('tdy expense','Budget left'),('tmrw target','Spending limit'),('weekly','This week'),('monthly','This month')]:
+            ask(question)
+            expect(page.locator('.chat-row.assistant').last).to_contain_text(answer)
+        assert draft.bounding_box()['height']<=50
+        screen('period-reports')
+        page.get_by_role('button',name='Voice',exact=True).click()
+        page.get_by_role('button',name='Close voice',exact=True).click()
+        page.set_viewport_size(dict(width=320,height=740))
+        page.goto(ROOT+'/family')
+        page.get_by_label("Invite by Viya phone number").fill('0000000153')
+        page.get_by_role('button',name='Review invite').click()
+        page.get_by_role('button',name='Send invite').click()
+        expect(page.get_by_text('Family •0153 · Sent')).to_be_visible()
+        screen('family')
+        page.goto(ROOT+'/friends')
+        expect(page.get_by_text('Invites and accepted connections appear here.')).to_be_visible()
+        screen('friends')
+        page.goto(ROOT+'/referral')
+        expect(page.get_by_label('Demo link')).to_have_value(re.compile('utm_source=friend'))
+        screen('share')
+        page.set_viewport_size(dict(width=375,height=812))
+        page.goto(ROOT+'/chat')
         ask('Bike ₹60,000 vaanganum in 6 months, salary 30k, expenses 22k')
         plan=page.get_by_role('region',name='Viya coach').last
         expect(plan).to_contain_text('₹2,000 short')

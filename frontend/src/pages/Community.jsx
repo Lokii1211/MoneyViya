@@ -40,7 +40,7 @@ export default function Community() {
   const [tab, setTab] = useState('achievements')
   const [loading, setLoading] = useState(true)
   const [me, setMe] = useState({ name: 'You', avatar: '😎', badgeData: {}, friendCount: 0 })
-  const [friends, setFriends] = useState([])
+  const [failed,setFailed]=useState(false)
 
   useEffect(() => { if (phone) loadAll() }, [phone])
 
@@ -59,40 +59,23 @@ export default function Community() {
         ...recvF.map(c => c.owner_phone),
       ]
 
-      const friendData = await Promise.all(friendPhones.map(async (fp) => {
-        const [u, h, g, t] = await Promise.all([
-          api.getUser(fp), api.getHabits(fp), api.getGoals(fp), api.getTransactions(fp),
-        ])
-        return {
-          phone: fp,
-          name: u?.name || fp,
-          avatar: u?.avatar || '🙂',
-          badgeData: computeBadgeData(h, g, t),
-        }
-      }))
-
+      const friendCount=new Set(friendPhones).size
       setMe({
         name: user?.name || 'You',
         avatar: localStorage.getItem('mv_avatar') || '😎',
-        badgeData: { ...computeBadgeData(habits, goals, txns), friendCount: friendData.length },
-        friendCount: friendData.length,
+        badgeData: { ...computeBadgeData(habits, goals, txns), friendCount },
+        friendCount,
       })
-      setFriends(friendData.map(f => ({ ...f, badgeData: { ...f.badgeData, friendCount: 1 } })))
-    } catch { /* keep defaults */ }
+      setFailed(false)
+    } catch { setFailed(true) }
     setLoading(false)
   }
 
   const shareAchievement = () => nav('/challenges')
 
   const myEarned = BADGES.filter(b => b.check(me.badgeData))
-  const leaderboard = [
-    { ...me, isMe: true, rank: 0 },
-    ...friends,
-  ]
-    .sort((a, b) => (b.badgeData.totalSaved || 0) - (a.badgeData.totalSaved || 0))
-    .map((p, i) => ({ ...p, rank: i + 1 }))
-
-  const people = [{ ...me, isMe: true }, ...friends]
+  const people = [{ ...me, isMe: true }]
+  if(failed)return <button className="btn-secondary" onClick={loadAll}>Couldn’t load badges · Retry</button>
 
   return (
     <div className="page">
@@ -108,7 +91,7 @@ export default function Community() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', borderRadius: 10, border: '1px solid var(--border)', overflow: 'hidden', marginBottom: 16 }}>
-        {[{ id: 'achievements', label: 'Achievements', icon: <Users size={14} /> }, { id: 'leaderboard', label: 'Rankings', icon: <Trophy size={14} /> }, { id: 'badges', label: 'Badges', icon: <Award size={14} /> }].map(t => (
+        {[{ id: 'achievements', label: 'Achievements', icon: <Users size={14} /> }, { id: 'leaderboard', label: 'Circle', icon: <Trophy size={14} /> }, { id: 'badges', label: 'Badges', icon: <Award size={14} /> }].map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} style={{ flex: 1, padding: '10px 0', background: tab === t.id ? 'var(--primary)' : 'var(--surface)', color: tab === t.id ? '#fff' : 'var(--text2)', border: 'none', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
             {t.icon} {t.label}
           </button>
@@ -119,7 +102,7 @@ export default function Community() {
         <div>{[0, 1, 2].map(i => <div key={i} className="skeleton mb-10" style={{ height: 90, borderRadius: 14 }} />)}</div>
       ) : (
       <>
-      {/* Achievements Tab — real snapshot of you + real friends */}
+      {/* Achievements Tab — private snapshot */}
       {tab === 'achievements' && (
         <div>
           <div style={{ background: 'linear-gradient(135deg, var(--primary-dim), var(--cyan-dim))', border: '1px solid var(--border2)', borderRadius: 14, padding: 16, marginBottom: 16 }}>
@@ -158,41 +141,18 @@ export default function Community() {
           })}
 
           <button className="btn-secondary" style={{ width: '100%', marginTop: 4 }} onClick={() => nav('/friends')}>
-            <UserPlus size={14} /> Add real friends to see them here
+            <UserPlus size={14} /> Manage friends
           </button>
         </div>
       )}
 
-      {/* Leaderboard Tab — real people only */}
-      {tab === 'leaderboard' && (
-        <div>
-          <div style={{ textAlign: 'center', marginBottom: 16 }}>
-            <div style={{ fontSize: 11, color: 'var(--text3)', letterSpacing: 1 }}>SAVINGS LEADERBOARD</div>
-          </div>
-          {leaderboard.map(l => (
-            <div key={l.phone || 'me'} style={{ background: l.isMe ? 'var(--primary-dim)' : 'var(--surface)', border: l.isMe ? '2px solid var(--primary)' : '1px solid var(--border2)', borderRadius: 12, padding: '12px 14px', marginBottom: 8, display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 28, textAlign: 'center', fontSize: l.rank <= 3 ? 20 : 14, fontWeight: 800, color: l.rank === 1 ? '#FFD700' : l.rank === 2 ? '#C0C0C0' : l.rank === 3 ? '#CD7F32' : 'var(--text3)' }}>
-                {l.rank <= 3 ? ['🥇', '🥈', '🥉'][l.rank - 1] : `#${l.rank}`}
-              </div>
-              <div style={{ width: 32, height: 32, borderRadius: 8, background: 'var(--surface2)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}><Avatar value={l.avatar} /></div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>{l.isMe ? 'You' : l.name} {l.isMe && <span style={{ fontSize: 10, color: 'var(--primary)', fontWeight: 800 }}>YOU</span>}</div>
-                <div style={{ fontSize: 10, color: 'var(--text3)' }}>{l.badgeData.maxStreak || 0}🔥 streak</div>
-              </div>
-              <div style={{ fontFamily: 'var(--mono)', fontSize: 14, fontWeight: 800, color: 'var(--primary)' }}>₹{l.badgeData.totalSaved || 0}</div>
-            </div>
-          ))}
-          {friends.length === 0 && (
-            <div className="empty-state-card" style={{ marginTop: 8 }}>
-              <div className="empty-emoji">🏆</div>
-              <h3>It's just you for now</h3>
-              <p>Add real friends and this becomes an actual leaderboard — no placeholder names.</p>
-              <button className="btn-primary" onClick={() => nav('/friends')}><UserPlus size={14} /> Add Friends</button>
-            </div>
-          )}
+      {tab==='leaderboard'&&<section className="circles">
+        <div className="circle-hero"><h2>{me.friendCount} connected friends</h2>
+          <p>Try a seven-day check-in together. Only you see your badges and balances.</p>
+          <button className="btn-primary" onClick={()=>nav('/referral')}>Invite a friend</button>
         </div>
-      )}
-
+        <div className="circle-actions"><button onClick={()=>nav('/friends')}>Friends</button><button onClick={()=>nav('/family')}>Family</button></div>
+      </section>}
       {/* Badges Tab — unchanged, already 100% real */}
       {tab === 'badges' && (
         <div>

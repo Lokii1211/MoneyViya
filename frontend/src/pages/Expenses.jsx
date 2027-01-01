@@ -1,3 +1,4 @@
+import {photoJPEG} from '../lib/photo'
 import {tr} from '../lib/i18n'
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate, ledgerMonth, ledgerLabel } from '../lib/account'
@@ -126,8 +127,9 @@ export default function Expenses() {
     const file = e.target.files?.[0]; if (!file) return
     setOcrLoading(true); setShowOCR(true)
     try {
-      const reader = new FileReader()
-      const base64 = await new Promise((res, rej) => { reader.readAsDataURL(file); reader.onload = () => res(reader.result.split(',')[1]); reader.onerror = rej })
+      e.target.value=''
+      setOcrResult(null)
+      const base64=await photoJPEG(file)
       const resp = await viyaFetch(`/api/chat?action=ocr_bill`, { method: 'POST', headers: sessionHeaders(), body: JSON.stringify({ image: base64, phone }) })
       const parsed = await resp.json()
       if (parsed.error) { toast.show('Could not read bill. Try clearer image.', 'warning'); setShowOCR(false) }
@@ -142,7 +144,7 @@ export default function Expenses() {
     lock.current = true
     setSaving(true)
     try {
-    if (!ocrResult) return
+    if (!ocrResult || !validAmount(ocrResult.amount)) return toast.show('Check the receipt amount','warning')
     const ok = await saveEntry(ocrResult.type, ocrResult.amount, ocrResult.category, ocrResult.description)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
     toast.show(`₹${ocrResult.amount} added from bill!`, 'success')

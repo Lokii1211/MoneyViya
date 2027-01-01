@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Home, AlarmClock, Wallet, Flame, User, Bell, Search } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNotificationStore } from '../stores'
@@ -69,6 +69,10 @@ export default function Layout() {
   const unread = useNotificationStore(s => s.unreadCount)
   const mainRef = useRef(null)
   const [scrolled, setScrolled] = useState(false)
+  useLayoutEffect(()=>{
+    if(mainRef.current)mainRef.current.scrollTop=0
+    setScrolled(false)
+  },[location.pathname])
 
   useEffect(() => {
     const el = mainRef.current

@@ -148,7 +148,7 @@ export default function CoachCard({draft,phone,openPlans}){
         {field('name','Goal name','Bike or holiday')}
         <div className="coach-pair">{field('target','Total price ₹','60,000',true)}{field('saved','Already saved ₹','0',true)}</div>
         <div className="coach-pair">{field('count','Save over','6',true)}
-          <label>Period<select value={f.period} onChange={e=>patch('period',e.target.value)}><option value="months">Months</option><option value="days">Days</option></select></label>
+          <label>Period<select value={f.period} onChange={e=>patch('period',e.target.value)}><option value="months">{tr("Months")}</option><option value="days">{tr("Days")}</option></select></label>
         </div>
         <div className="coach-pair">{field('income','Take-home / mo ₹','Optional',true)}{field('cost','Outgo / mo ₹','All expenses',true)}</div>
         {(!f.cost||!f.income)&&<button onClick={fillMonth}>Fill blanks from last month</button>}

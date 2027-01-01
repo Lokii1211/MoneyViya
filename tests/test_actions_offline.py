@@ -240,9 +240,30 @@ if __name__ == "__main__":
         rpc.assert_called_once()
         read.assert_not_called()
         hybrid.assert_not_called()
-    with patch.object(chat,"sb_post",return_value={"user":{"name":"Sample"}}), patch.object(chat,"sb_get",return_value=[]), patch.object(chat._rag,"_lexical_search",return_value=[]) as search:
+    with patch.object(chat,"sb_post",return_value={"user":{"name":"Sample"}}), patch.object(chat,"sb_get",return_value=[]), patch.object(chat._rag,"hybrid_search",return_value=[]) as search:
         chat.get_context("9000000000","Find my previous bills")
-        search.assert_called_once_with("9000000000","bills_and_dues","Find my previous bills",3)
+        search.assert_called_once_with("9000000000","Find my previous bills","bills_and_dues",3,backfill=False)
+    with patch.object(chat,"call_groq",return_value=("ACTION:CREATE_HABIT:Walk:X",None)),patch.object(chat,"get_context") as read,patch.object(chat,"sb_post") as write,patch.object(chat,"execute_actions") as actions:
+        reply,executed=chat.process_message("9000000000","Bill CSV",document=True)
+        assert not executed and "Nothing was recorded" in reply
+        read.assert_not_called()
+        write.assert_not_called()
+        actions.assert_not_called()
+    with patch.object(chat._rag,"knowledge_search",return_value=[dict(title="Emergency fund",content="Cash buffer")]),patch.object(chat,"call_groq",return_value=("Build in steps.",None)) as llm,patch.object(chat,"sb_post"):
+        reply,executed=chat.process_message("9000000000","What is an emergency fund?")
+        assert not executed and "Viya guide" in reply and "Cash buffer" in str(llm.call_args)
+    with patch.object(chat._rag,"embed",return_value=[1]),patch.object(chat._rag,"_sb_get",return_value=[dict(id=1)]),patch.object(chat._rag,"_sb_rpc",return_value=[dict(id=2,similarity=.9),dict(id=1,similarity=.8),dict(id=3,similarity=.01)]) as vec,patch.object(chat._rag,"backfill_embeddings") as backfill:
+        matches=chat._rag.hybrid_search("9000000000","Find previous lunch","transactions",3,backfill=False)
+        assert [r["id"] for r in matches]==[1,2] and vec.call_args.args[1]["match_phone"]=="9000000000"
+        backfill.assert_not_called()
+    import io, json
+    with patch.object(chat,"GROQ_API_KEY","test"),patch.object(chat.urllib.request,"urlopen") as vision:
+        for amt in [42.35,0,-2,0.001]:
+            output=json.dumps(dict(amount=amt,type="expense",category="Food",description="Tea"))
+            vision.return_value=io.BytesIO(json.dumps({"choices":[{"message":{"content":output}}]}).encode())
+            receipt,_=chat.call_groq_vision("synthetic")
+            assert bool(receipt)==(amt==42.35)
+    print("Read-only files, guide, hybrid ranking and receipt validation passed")
     print("General advice isolation, action blocking and scoped context passed")
     print("Read-only plan extraction and AI financial action guard passed")
     main()

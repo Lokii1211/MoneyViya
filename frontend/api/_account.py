@@ -102,7 +102,12 @@ def scoped_request(phone, payload):
         if family:
             if not re.fullmatch(r"[0-9]{10}", str(data.get("member_phone", ""))):
                 raise ValueError()
-            data.update(owner_phone=phone, status="pending")
+            if data["member_phone"]==phone or set(data)-{"owner_phone","member_phone","status","relation","connection_type"}:
+                raise ValueError()
+            kind=data.get("connection_type") or ("friend" if data.get("relation")=="Friend" else "family")
+            if kind not in ("family","friend"):
+                raise ValueError()
+            data.update(owner_phone=phone,status="pending",connection_type=kind,relation=kind.title())
         else:
             data[owner] = phone
     else:
@@ -112,7 +117,7 @@ def scoped_request(phone, payload):
             if op == "PATCH":
                 if set(data) != {"status"} or data["status"] not in ("accepted", "rejected", "declined"):
                     raise ValueError()
-                query.append(("member_phone", f"eq.{phone}"))
+                query.extend([("member_phone", f"eq.{phone}"),("status","eq.pending")])
             else:
                 query.append(("or", f"(owner_phone.eq.{phone},member_phone.eq.{phone})"))
         else:
@@ -121,7 +126,21 @@ def scoped_request(phone, payload):
 
 
 def execute(phone, payload, url, key):
-    table, op, query, data = scoped_request(phone, payload)
+    if payload.get("table")=="lending" and payload.get("op")=="POST" and isinstance(payload.get("data"),list):
+        parts=payload["data"]
+        if not 1<=len(parts)<=100:
+            raise ValueError()
+        table,op,query,data="lending","POST",[],[]
+        for part in parts:
+            if not isinstance(part,dict) or set(part)!={"person_name","reason","amount"}:
+                raise ValueError()
+            if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?",str(part["amount"])) or float(part["amount"])<=0:
+                raise ValueError()
+            if not all(isinstance(part[k],str) and 0<len(part[k].strip())<=240 for k in ("person_name","reason")):
+                raise ValueError()
+            data.append(dict(part,user_phone=phone,type="given",status="pending"))
+    else:
+        table, op, query, data = scoped_request(phone, payload)
 
     def send(resource, method, filters, values):
         headers = {"apikey": key, "x-viya-server": os.getenv("VIYA_SERVER_TOKEN", ""), "Content-Type": "application/json",

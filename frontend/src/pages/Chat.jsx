@@ -1,10 +1,11 @@
-import {tr} from '../lib/i18n'
+import {photoJPEG} from '../lib/photo'
+import {tr,getLang} from '../lib/i18n'
 import { continuePlan } from '../lib/coach'
 import CoachCard from '../components/CoachCard'
 import { coachReply } from '../lib/coachReply'
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders } from '../lib/account'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
@@ -150,12 +151,13 @@ export default function Chat() {
     if (!cleanText) return
 
     const utter = new SpeechSynthesisUtterance(cleanText)
+    utter.lang=getLang()+'-IN'
     utter.rate = 1.0
     utter.pitch = 1.0
 
     try {
       const voices = window.speechSynthesis.getVoices()
-      const inVoice = voices.find(v => v.lang === 'en-IN' || v.name.includes('India') || v.lang.startsWith('en'))
+      const inVoice = voices.find(v => v.lang===utter.lang || v.lang.startsWith(getLang()+'-'))
       if (inVoice) utter.voice = inVoice
     } catch { /* use default voice */ }
 
@@ -213,50 +215,67 @@ export default function Chat() {
 
   const scrollToBottom = () => endRef.current?.scrollIntoView({ behavior: 'smooth' })
 
-  const startRecording = () => {
-    setRecording(true); setRecTime(0); setVoiceTranscript('')
-    recTimerRef.current = setInterval(() => setRecTime(t => t + 1), 1000)
-    if (!voiceSupported) return
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
-    const rec = new SR()
-    rec.lang = 'en-IN'
-    rec.continuous = true
-    rec.interimResults = true
-    rec.onresult = (e) => {
-      let text = ''
-      for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript
-      setVoiceTranscript(text)
-    }
-    rec.onerror = () => {}
-    rec.start()
-    recognitionRef.current = rec
-  }
+  const [voiceError,setVoiceError]=useState('')
+  const [attachment,setAttachment]=useState(false)
+  useLayoutEffect(()=>{
+    const field=inputRef.current
+    if(!field)return
+    field.style.height='0px'
+    field.style.height=Math.min(106,field.scrollHeight)+'px'
+  },[input])
 
-  const stopRecording = () => {
-    setRecording(false)
+  function stopRecording(){
     clearInterval(recTimerRef.current)
-    recognitionRef.current?.stop()
-    recognitionRef.current = null
+    const rec=recognitionRef.current
+    recognitionRef.current=null
+    rec?.abort()
+    setRecording(false)
+  }
+  useEffect(()=>()=>{clearInterval(recTimerRef.current);recognitionRef.current?.abort()},[])
+
+  function startRecording(){
+    if(!voiceSupported||recognitionRef.current)return
+    setVoiceError('');setVoiceTranscript('');setRecTime(0)
+    try{
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition
+      const rec=new SR()
+      recognitionRef.current=rec
+      rec.lang=getLang()+'-IN'
+      rec.continuous=true
+      rec.interimResults=true
+      rec.onresult=e=>{
+        if(rec===recognitionRef.current)setVoiceTranscript(Array.from(e.results,r=>r[0].transcript).join(' ').trim())
+      }
+      rec.onerror=e=>{
+        if(rec!==recognitionRef.current)return
+        setVoiceError(e.error==='not-allowed'?'Allow microphone access or use keyboard dictation.':'Speech unavailable. Try again or use keyboard dictation.')
+        stopRecording()
+      }
+      rec.onend=()=>{if(rec===recognitionRef.current)stopRecording()}
+      rec.start()
+      setRecording(true)
+      recTimerRef.current=setInterval(()=>setRecTime(t=>t+1),1000)
+    }catch{stopRecording();setVoiceError('Microphone unavailable. Try keyboard dictation.')}
   }
 
   const sendMsg = async (text) => {
     const msg = (text || input).trim()
     if (!msg || loading || sending.current || readingFile.current) return
     sending.current=true
-    setFileNotice('')
-    setInput('')
+    const documentMode=attachment && !text
+    if(!text){setAttachment(false);setFileNotice('');setInput('')}
     if(inputRef.current)inputRef.current.style.height='auto'
     setShowActions(false)
     setShowAttach(false)
 
-    const userMsg = { role: 'user', content: msg, time: new Date().toISOString() }
+    const userMsg = { privatePlan:documentMode, role: 'user', content: msg, time: new Date().toISOString() }
     setMessages(prev => [...prev, userMsg])
     setLoading(true)
 
     try {
       const last=messages.at(-1)?.draft
-      const updated=continuePlan(openPlans.current.get(last),msg)
-      const coached=updated
+      const updated=!documentMode&&continuePlan(openPlans.current.get(last),msg)
+      const coached=documentMode?null:updated
         ?{draft:updated,reply:!updated.target?'What’s the total price? Try “₹12k”.':!updated.count?'How long do you have? Try “6 months”.':'Plan updated. Check the numbers before saving.'}
         :await coachReply(msg,phone,user)
       if(coached){
@@ -266,10 +285,10 @@ export default function Chat() {
       }
       // Keep financial drafts out of follow-up model history.
       const history = messages.filter(m=>!m.privatePlan).slice(-10).map(m => ({ role: m.role, content: m.content }))
-      const { reply, actions_executed } = await api.chat(phone, msg, history)
+      const { reply, actions_executed } = await api.chat(phone, msg, documentMode?[]:history,documentMode)
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: reply,
+        privatePlan:documentMode, content: reply,
         time: new Date().toISOString(),
         actions: actions_executed || [],
       }])
@@ -287,7 +306,7 @@ export default function Chat() {
   }
 
   const handleKey = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg() }
+    if (!e.nativeEvent.isComposing && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg() }
   }
 
   const TEXT_FILE_TYPES = ['text/plain', 'text/csv', 'application/json']
@@ -304,8 +323,8 @@ export default function Chat() {
     const image = file.type.startsWith('image/')
     const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
     if (!text && !image && !pdf) return setFileNotice('Choose an image, PDF, TXT, CSV or JSON file.')
-    if (file.size > (text ? 200000 : 3000000)) {
-      return setFileNotice(text ? 'Choose a text file up to 200 KB.' : 'Choose an image or PDF up to 3 MB.')
+    if (file.size > (text ? 200000 : image ? 16000000 : 3000000)) {
+      return setFileNotice(text ? 'Choose a text file up to 200 KB.' : 'Choose an photo up to 16 MB or PDF up to 3 MB.')
     }
     readingFile.current = true
     setFileNotice('Reading the file…')
@@ -317,18 +336,19 @@ export default function Chat() {
         const kind = image ? 'image' : 'pdf'
         const resp = await viyaFetch('/api/chat?action=extract_' + kind, {
           method: 'POST', headers: sessionHeaders(),
-          body: JSON.stringify({ [kind]: await fileToBase64(file), phone }),
+          body: JSON.stringify({ [kind]: image ? await photoJPEG(file) : await fileToBase64(file), phone }),
         })
         if (!resp.ok) throw new Error()
         const data = await resp.json()
         content = image ? data.description : data.text
       }
       if (!content?.trim()) throw new Error()
+      setAttachment(true)
       setInput(prev => [prev, content.slice(0, 4000)].filter(Boolean).join('\n\n'))
-      setFileNotice((pdf ? 'Up to 10 pages. ' : '') + 'Review the first 4,000 characters and remove private details before sending.')
+      setFileNotice((pdf ? 'Up to 10 pages. ' : '') + 'Read-only review · first 4,000 characters. Remove private details before sending.')
       requestAnimationFrame(() => {
         const field = inputRef.current
-        if (field) { field.style.height = '120px'; field.focus() }
+        if (field) { field.focus() }
       })
     } catch {
       setFileNotice('Could not read that file. Try a clear image, unlocked PDF or plain text.')
@@ -372,7 +392,7 @@ export default function Chat() {
       </div>
 
       <nav className="coach-shortcuts" aria-label="Money coach">
-        {['Plan a purchase','My goals','Daily reminder'].map(prompt=><button key={prompt} disabled={loading} onClick={()=>sendMsg(prompt)}>{tr(prompt)}</button>)}
+        {['Today','Tomorrow','This week','This month','Plan a purchase','My goals','Daily reminder'].map((prompt,i)=><button key={prompt} disabled={loading} onClick={()=>sendMsg(["Today expenses","Tomorrow target"][i]||prompt)}>{tr(prompt)}</button>)}
       </nav>
       {/* Messages area */}
       <div className="chat-msgs" ref={scrollAreaRef} onScroll={onScroll}>
@@ -556,7 +576,8 @@ export default function Chat() {
             placeholder={tr("Ask Viya anything...")}
             value={input}
             rows={1}
-            onChange={e => { setInput(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px' }}
+            aria-label={tr('Ask Viya anything...')}
+            onChange={e => { setInput(e.target.value); if(!e.target.value){setAttachment(false);setFileNotice('')} }}
             onKeyDown={handleKey}
             onPaste={async e => {
               const imgItem = Array.from(e.clipboardData?.items || []).find(i => i.type.startsWith('image/'))
@@ -573,7 +594,7 @@ export default function Chat() {
             <Send size={18} />
           </button>
         ) : (
-          <button onClick={() => setVoiceOpen(true)} className="chat-bar-send voice" aria-label="Voice">
+          <button onClick={() => {setVoiceError("");setVoiceTranscript("");setVoiceOpen(true)}} className="chat-bar-send voice" aria-label="Voice">
             <Mic size={18} />
           </button>
         )}
@@ -582,7 +603,7 @@ export default function Chat() {
       {/* Voice overlay */}
       {voiceOpen && (
         <div className="voice-overlay">
-          <button className="voice-close" onClick={() => { setVoiceOpen(false); stopRecording(); setRecTime(0) }}>
+          <button aria-label="Close voice" className="voice-close" onClick={() => { setVoiceOpen(false); stopRecording(); setRecTime(0) }}>
             <X size={22} />
           </button>
 
@@ -599,9 +620,9 @@ export default function Chat() {
             {String(Math.floor(recTime/60)).padStart(2,'0')}:{String(recTime%60).padStart(2,'0')}
           </div>
           <div className="voice-hint">
-            {!voiceSupported ? "Your browser can't transcribe speech — type instead" : recording ? 'Listening... speak clearly' : 'Tap to start'}
+            {voiceError || (!voiceSupported ? "Your browser can't transcribe speech — type instead" : recording ? 'Listening... speak clearly' : voiceTranscript?'Check your words before sending':'Tap to start')}
           </div>
-          {recording && voiceTranscript && <div className="voice-transcript">{voiceTranscript}</div>}
+          {voiceTranscript && <div className="voice-transcript">{voiceTranscript}</div>}
 
           {recording && (
             <div className="voice-wave">
@@ -612,24 +633,12 @@ export default function Chat() {
           )}
 
           <div className="voice-controls">
-            {recording ? (
-              <>
-                <button className="voice-cancel" onClick={() => { stopRecording(); setRecTime(0); setVoiceOpen(false); setVoiceTranscript('') }}>
-                  <X size={20}/> Cancel
-                </button>
-                <button className="voice-send-btn" onClick={() => {
-                  const text = voiceTranscript.trim()
-                  stopRecording(); setVoiceOpen(false); setRecTime(0); setVoiceTranscript('')
-                  sendMsg(text || "I tried to send a voice message but nothing was transcribed — could you type that instead?")
-                }}>
-                  <Send size={20}/> Send
-                </button>
-              </>
-            ) : (
-              <button className="voice-start" onClick={startRecording} disabled={!voiceSupported}>
-                Start Recording
-              </button>
-            )}
+            {recording ? <button className="voice-cancel" onClick={()=>recognitionRef.current?.stop()}>Stop</button> :
+              voiceSupported && <button className="voice-start" onClick={startRecording}>{voiceTranscript?'Try again':'Start Recording'}</button>}
+            {voiceTranscript && <button className="voice-send-btn" onClick={()=>{
+              stopRecording();setVoiceOpen(false);setInput(voiceTranscript);setRecTime(0)
+              requestAnimationFrame(()=>inputRef.current?.focus())
+            }}>Review text</button>}
           </div>
         </div>
       )}

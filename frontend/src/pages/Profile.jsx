@@ -37,7 +37,7 @@ export default function Profile() {
   const [choice,choose]=useState(getLang)
   const { user, phone, logout, login, setUser, theme, toggleTheme } = useApp()
   const nav = useNavigate()
-  const [stats, setStats] = useState({ income: 0, expenses: 0, habits: 0, goals: 0, streak: 0, chatCount: 0 })
+  const [stats, setStats] = useState({ income: 0, expenses: 0, goals: 0, streak: 0 })
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -343,7 +343,7 @@ export default function Profile() {
             <div className="psg-card" onClick={() => nav('/habits')}>
               <Flame size={18} className="psg-icon orange"/>
               <div className="psg-val">{stats.streak}🔥</div>
-              <div className="psg-label">{tr("Best Streak")}</div>
+              <div className="psg-label">{tr('Streak')}</div>
             </div>
             <div className="psg-card" onClick={() => nav('/goals')}>
               <Target size={18} className="psg-icon violet"/>
@@ -354,7 +354,7 @@ export default function Profile() {
 
           <button className="viya-week-card" onClick={()=>nav('/challenges')}>
             <strong>{tr('Last 7 days · IST')} · {tr('Challenges ↗')}</strong>
-            {stats.tasks?.map(task=><span key={task.name}>{task.name}<progress value={task.count} max={task.target}/>{task.count}/{task.target}</span>)}
+            {stats.tasks?.map(task=><span key={task.name}>{tr(task.name)}<progress value={task.count} max={task.target}/>{task.count}/{task.target}</span>)}
           </button></>}
           {/* User Info Cards */}
           {(user?.city || user?.age || user?.occupation) && (
@@ -505,7 +505,7 @@ export default function Profile() {
             </fieldset>}
             <button className="settings-item" onClick={() => nav('/family')}>
               <div className="si-icon">👨‍👩‍👧‍👦</div>
-              <div className="si-info"><div className="si-label">{tr("Family Mode")}</div><div className="si-sub">Track expenses for family members</div></div>
+              <div className="si-info"><div className="si-label">{tr("Family Mode")}</div><div className="si-sub">Invite family and split a bill</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/friends')}>

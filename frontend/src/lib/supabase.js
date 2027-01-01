@@ -142,14 +142,14 @@ export const api = {
     return insert('notifications', { phone, title: message, description: message, type, is_read: false })
   },
 
-  async chat(phone, message, history = []) {
+  async chat(phone, message, history = [], documentMode=false) {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 25000)
     try {
       const r = await viyaFetch('/api/chat', {
         method: 'POST',
         headers: sessionHeaders(),
-        body: JSON.stringify({ phone, message, reviewMoney:true, history: history.slice(-8) }),
+        body: JSON.stringify({ phone, message, documentMode, reviewMoney:true, history: history.slice(-8) }),
         signal: controller.signal,
       })
       clearTimeout(timeout)
@@ -174,9 +174,9 @@ export const api = {
   async updateUserReminder(id, data) { return update('user_reminders', `id=eq.${id}`, data) },
   async deleteUserReminder(id) { return remove('user_reminders', `id=eq.${id}`) },
 
-  async getFamilyConnections(phone) { return query('family_connections', `?owner_phone=eq.${phone}&select=*&order=created_at.desc`) },
-  async getFamilyInvitesReceived(phone) { return query('family_connections', `?member_phone=eq.${phone}&select=*&order=created_at.desc`) },
-  async sendFamilyInvite(ownerPhone, memberPhone, relation) { return insert('family_connections', { owner_phone: ownerPhone, member_phone: memberPhone, relation, status: 'pending' }) },
+  async getFamilyConnections(phone) { return rows('family_connections','GET', `?owner_phone=eq.${phone}&select=*&order=created_at.desc`) },
+  async getFamilyInvitesReceived(phone) { return rows('family_connections','GET', `?member_phone=eq.${phone}&select=*&order=created_at.desc`) },
+  async sendFamilyInvite(ownerPhone, memberPhone, relation) { return insert('family_connections', { owner_phone: ownerPhone, member_phone: memberPhone, relation, connection_type:'family', status: 'pending' }) },
   async respondFamilyInvite(id, status) { return update('family_connections', `id=eq.${id}`, { status }) },
   async removeFamilyConnection(id) { return remove('family_connections', `id=eq.${id}`) },
   async sendFriendRequest(ownerPhone, memberPhone) { return insert('family_connections', { owner_phone: ownerPhone, member_phone: memberPhone, relation: 'Friend', connection_type: 'friend', status: 'pending' }) },
@@ -239,6 +239,7 @@ export const api = {
   async deleteCalendarEvent(id) { return remove('calendar_events', `id=eq.${id}`) },
 
   async getLendings(phone) { return query('lending', `?user_phone=eq.${phone}&select=*&order=created_at.desc`) },
+  async addSplit(data){return rows('lending','POST','',data)},
   async addLending(data) { return insert('lending', data) },
   async updateLending(id, data) { return update('lending', `id=eq.${id}`, data) },
   async settleLending(id) { return update('lending', `id=eq.${id}`, { status: 'settled', settled_at: new Date().toISOString() }) },

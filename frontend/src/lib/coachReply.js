@@ -1,3 +1,5 @@
+import {reportIntent,periodReport} from './periods'
+import {getLang} from './i18n'
 import {splitGoals} from './goalBasket'
 import { api } from './supabase'
 import { sessionHeaders } from './account'
@@ -19,6 +21,8 @@ async function extract(text,draft){
 }
 
 export async function coachReply(text,phone,user){
+  const period=reportIntent(text)
+  if(period)return {reply:await periodReport(api,phone,period,getLang())}
   const basket=splitGoals(text)
   if(basket){
     const tamil=/bro|panu|pann|iruka|kula|vaanga|venum/i.test(text)

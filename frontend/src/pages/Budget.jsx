@@ -1,3 +1,4 @@
+import {budgetUsage} from '../lib/checkin'
 import {tr} from '../lib/i18n'
 import { ledgerDate, totals, validAmount } from '../lib/account'
 import { useState, useEffect, useCallback } from 'react'
@@ -209,27 +210,24 @@ export default function Budget() {
   // ── Budget calculations ──
   function getCategoryBudget(cat) {
     if (budgetOverrides[cat.key] != null) return Number(budgetOverrides[cat.key])
-    return Math.round(monthlyIncome * cat.defaultPct)
+    return Math.round(monthlyIncome * cat.defaultPct*100)/100
   }
 
   const categoryData = CATEGORIES.map(cat => {
     const budget = getCategoryBudget(cat)
     const spent = categorySpending[cat.key] || 0
-    const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0
-    const remaining = budget - spent
-    return { ...cat, budget, spent, pct, remaining }
+    return { ...cat, budget, spent, ...budgetUsage(spent,budget) }
   })
 
-  const totalBudget = categoryData.reduce((sum, c) => sum + c.budget, 0)
-  const totalSpent = categoryData.reduce((sum, c) => sum + c.spent, 0)
-  const totalRemaining = totalBudget - totalSpent
-  const overallPct = totalBudget > 0 ? Math.min(100, Math.round((totalSpent / totalBudget) * 100)) : 0
-  const isOverBudget = overallPct > 90
+  const totalBudget = categoryData.reduce((sum,c)=>sum+Math.round(c.budget*100),0)/100
+  const totalSpent = categoryData.reduce((sum,c)=>sum+Math.round(c.spent*100),0)/100
+  const {pct:overallPct,remaining:totalRemaining,width}=budgetUsage(totalSpent,totalBudget)
+  const isOverBudget=overallPct!==null&&overallPct>90
 
   // SVG ring parameters
   const radius = 42
   const circumference = 2 * Math.PI * radius
-  const strokeDash = (overallPct / 100) * circumference
+  const strokeDash = (width / 100) * circumference
   const strokeGap = circumference - strokeDash
 
   // ── Category budget editing ──
@@ -319,8 +317,8 @@ export default function Budget() {
   }
 
   // Active categories = those with spending or budget > 0
-  const activeCategories = categoryData.filter(c => c.spent > 0 || c.budget > 0)
-  const overBudgetCount = activeCategories.filter(c => c.pct > 100).length
+  const activeCategories = categoryData
+  const overBudgetCount = activeCategories.filter(c => c.over).length
 
   return (
     <div className="page">
@@ -469,14 +467,14 @@ export default function Budget() {
             />
           </svg>
           <div className="budget-ring-text">
-            <div className="budget-ring-pct">{overallPct}%</div>
-            <div className="budget-ring-label">used</div>
+            <div className="budget-ring-pct">{overallPct===null?'—':overallPct+'%'}</div>
+            <div className="budget-ring-label">{overallPct===null?'No limit':'used'}</div>
           </div>
         </div>
         <div className="budget-meta">
           <div className="bm-row">
             <span className="bm-label"><Wallet size={13} style={{ marginRight: 4, verticalAlign: -2 }} />{tr("Total Budget")}</span>
-            <span className="bm-val">{formatINR(totalBudget)}</span>
+            <span className="bm-val">{totalBudget?formatINR(totalBudget):'Not set'}</span>
           </div>
           <div className="bm-row">
             <span className="bm-label"><TrendingDown size={13} style={{ marginRight: 4, verticalAlign: -2 }} />{tr("Spent")}</span>
@@ -484,7 +482,7 @@ export default function Budget() {
           </div>
           <div className="bm-row">
             <span className="bm-label">{totalRemaining >= 0 ? <TrendingUp size={13} style={{ marginRight: 4, verticalAlign: -2 }} /> : <AlertTriangle size={13} style={{ marginRight: 4, verticalAlign: -2 }} />}Remaining</span>
-            <span className={'bm-val ' + (totalRemaining >= 0 ? 'green' : 'red')}>{formatINR(totalRemaining)}</span>
+            <span className={'bm-val ' + (totalRemaining >= 0 ? 'green' : 'red')}>{totalRemaining===null?'—':formatINR(totalRemaining)}</span>
           </div>
         </div>
       </motion.div>
@@ -543,12 +541,12 @@ export default function Budget() {
                             fontFamily: 'var(--mono)',
                           }}
                         />
-                        <button onClick={() => saveEdit(c.key)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--primary)' }}><Check size={16} /></button>
-                        <button onClick={cancelEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--text3)' }}><X size={14} /></button>
+                        <button aria-label="Save category limit" onClick={() => saveEdit(c.key)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--primary)' }}><Check size={16} /></button>
+                        <button aria-label="Cancel edit" onClick={cancelEdit} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: 'var(--text3)' }}><X size={14} /></button>
                       </div>
                     ) : (
                       <div className="bc-amounts">
-                        {formatINR(c.spent)} / {formatINR(c.budget)}
+                        {formatINR(c.spent)} / {c.budget?formatINR(c.budget):'Not set'}
                         <button
                           onClick={() => startEdit(c.key, c.budget)}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '0 4px', color: 'var(--text3)', verticalAlign: -1 }}
@@ -559,18 +557,18 @@ export default function Budget() {
                       </div>
                     )}
                   </div>
-                  <div className={'bc-pct' + (c.pct > 90 ? ' over' : '')}>{c.pct}%</div>
+                  <div className={'bc-pct' + (c.pct > 90 ? ' over' : '')}>{c.pct===null?'—':c.pct+'%'}</div>
                 </div>
                 <div className="progress-bar">
                   <motion.div
                     className="progress-fill"
-                    style={{ background: c.pct > 100 ? 'var(--red)' : c.color }}
+                    style={{ background: c.over ? 'var(--red)' : c.color }}
                     initial={{ width: 0 }}
-                    animate={{ width: c.pct + '%' }}
+                    animate={{ width: c.width + '%' }}
                     transition={{ duration: 0.6, ease: 'easeOut', delay: i * 0.05 }}
                   />
                 </div>
-                {c.pct > 100 && (
+                {c.over && (
                   <div style={{ fontSize: 11, color: 'var(--red)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                     <AlertTriangle size={11} /> Over budget by {formatINR(c.spent - c.budget)}
                   </div>

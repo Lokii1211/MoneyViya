@@ -56,3 +56,10 @@ it('shows the actual next recurrence instead of tomorrow for every reminder',()=
   expect(nextReminder({...r,freq:'monthly',month_date:31},new Date(2027,0,31,10))).toEqual(new Date(2027,1,28,9))
   expect(nextReminder({...r,freq:'once',fire_date:'2027-01-01'},now)).toBeNull()
 })
+import {budgetUsage} from '../lib/checkin'
+it('shows overspend even beyond a full bar and treats unset limits separately',()=>{
+  expect(budgetUsage(42.35,0)).toMatchObject({pct:null,remaining:null,over:false})
+  expect(budgetUsage(42.35,35)).toMatchObject({pct:121,remaining:-7.35,over:true,width:100})
+  expect(budgetUsage(100.01,100).over).toBe(true)
+  expect(logCoverage({water_glasses:1,mood:'neutral'})).toBe(20)
+})

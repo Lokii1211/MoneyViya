@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import {useRef,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {combinedPlan} from '../lib/goalBasket'
@@ -53,21 +54,21 @@ export default function GoalBasket({draft,phone}){
       </select>
     </label>}
     {assignment==='total'&&<small>Split {money(draft.amount)} across the goals. Assigned so far {money(items.reduce((n,r)=>n+(rupees(r.target)||0),0))}.</small>}
-    <label>Target date<input type="date" min={ledgerDate(new Date())} value={date} disabled={busy||items.some(r=>r.done)} onChange={e=>setDate(e.target.value)}/></label>
+    <label>{tr("Target date")}<input type="date" min={ledgerDate(new Date())} value={date} disabled={busy||items.some(r=>r.done)} onChange={e=>setDate(e.target.value)}/></label>
     {items.map((r,i)=>{
       const one=combinedPlan([r],date)
       const splitOk=assignment!=='total'||(plan&&items.reduce((n,r)=>n+Math.round(rupees(r.target)*100),0)===Math.round(draft.amount*100))
       return <fieldset className="basket-row" key={r.index} disabled={busy||r.done||!assignment}>
-        <label>{i+1}. Goal name<input aria-label={'Goal '+(i+1)} value={r.name} maxLength={48} onChange={e=>edit(i,'name',e.target.value)}/></label>
-        <div className="coach-pair">{[['target','Target ₹'],['saved','Saved ₹']].map(([key,label])=><label key={key}>{label}
+        <label>{i+1}. {tr('Goal name')}<input aria-label={'Goal '+(i+1)} value={r.name} maxLength={48} onChange={e=>edit(i,'name',e.target.value)}/></label>
+        <div className="coach-pair">{[['target','Target ₹'],['saved','Saved ₹']].map(([key,label])=><label key={key}>{tr(label)}
           <input aria-label={r.name+' '+label} inputMode="decimal" value={r[key]} placeholder={key==='target'?'Amount':'0'} onChange={e=>edit(i,key,e.target.value)}/>
         </label>)}</div>
         {one&&<small>{money(one.daily)}/day · {money(one.monthly)}/month</small>}
         <button className="coach-confirm" disabled={!one||!splitOk||!r.name.trim()} onClick={()=>confirm(i)}>{r.done?'✓ Saved':'Save'} {r.name}</button>
       </fieldset>
     })}
-    <div className="coach-pair"><label>Take-home / mo ₹<input inputMode="decimal" value={income} onChange={e=>setIncome(e.target.value)}/></label>
-    <label>Outgo / mo ₹<input inputMode="decimal" value={cost} onChange={e=>setCost(e.target.value)}/></label></div>
+    <div className="coach-pair"><label>{tr("Take-home / mo ₹")}<input inputMode="decimal" value={income} onChange={e=>setIncome(e.target.value)}/></label>
+    <label>{tr("Outgo / mo ₹")}<input inputMode="decimal" value={cost} onChange={e=>setCost(e.target.value)}/></label></div>
     {plan?<div className="coach-total" aria-live="polite">
       <strong>{money(plan.left)} left together</strong>
       <span>{money(plan.daily)}/day or {money(plan.monthly)} across each of {plan.months} calendar months, including this month.</span>

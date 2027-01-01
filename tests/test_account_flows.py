@@ -14,6 +14,26 @@ PHONE = "9112345678"
 
 
 class AccountTests(unittest.TestCase):
+    def test_connections_and_batch(self):
+        data={"member_phone":"9000000001","relation":"Family","status":"accepted"}
+        body=dict(op="POST",table="family_connections",data=data)
+        saved=_account.scoped_request(PHONE,body)[3]
+        self.assertEqual((saved["owner_phone"],saved["connection_type"],saved["status"]),(PHONE,"family","pending"))
+        with self.assertRaises(ValueError):
+            _account.scoped_request(PHONE,dict(body,data={"member_phone":PHONE}))
+        filters=_account.scoped_request(PHONE,dict(op="PATCH",table="family_connections",params="id=eq.abc",data={"status":"accepted"}))[2]
+        self.assertIn(("member_phone","eq."+PHONE),filters)
+        self.assertIn(("status","eq.pending"),filters)
+        split=dict(table="lending",op="POST",data=[dict(person_name=n,amount=42.35,reason="Split: lunch") for n in ("A","B")])
+        with patch.object(_account,"urlopen",return_value=io.BytesIO(b"[]")) as write:
+            _account.execute(PHONE,split,"https://example.invalid","test")
+            rows=json.loads(write.call_args.args[0].data)
+            self.assertEqual([r["user_phone"] for r in rows],[PHONE,PHONE])
+            split["data"][1]["amount"]=-10
+            with self.assertRaises(ValueError):
+                _account.execute(PHONE,split,"https://example.invalid","test")
+            write.assert_called_once()
+
     def setUp(self):
         current = patch.object(_session,"_active_epoch",return_value="fixture-epoch")
         current.start()

@@ -214,8 +214,8 @@ export default function Rewards() {
               <p className="body-s text-secondary">Level up your life 🏆</p>
             </div>
           </div>
-          <button onClick={() => nav('/leaderboard')} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', background: 'var(--primary-dim)', border: '1px solid rgba(0,208,132,0.2)', borderRadius: 10, color: 'var(--primary)', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-            <Trophy size={14} /> Leaderboard
+          <button onClick={() => nav('/community')} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', background: 'var(--primary-dim)', border: '1px solid rgba(0,208,132,0.2)', borderRadius: 10, color: 'var(--primary)', fontWeight: 700, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            <Trophy size={14} /> My badges
           </button>
         </div>
 

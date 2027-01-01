@@ -13,6 +13,7 @@ returns lexical (full-text search) matches — it just skips the vector half.
 """
 
 import os
+import re
 import json
 import urllib.request
 import urllib.error
@@ -36,10 +37,10 @@ def _sb_get(path):
         return []
     try:
         req = urllib.request.Request(f"{SUPABASE_URL}/rest/v1/{path}", headers=_sb_headers())
-        with urllib.request.urlopen(req, timeout=6) as r:
+        with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read()) or []
     except Exception as e:
-        print(f"[RAG sb_get] {path[:60]}: {e}")
+        print(f"[RAG sb_get] {type(e).__name__}")
         return []
 
 
@@ -51,7 +52,7 @@ def _sb_patch(table, filt, data):
             f"{SUPABASE_URL}/rest/v1/{table}?{filt}",
             data=json.dumps(data).encode(), headers=_sb_headers(), method="PATCH",
         )
-        with urllib.request.urlopen(req, timeout=6) as r:
+        with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read())
     except Exception as e:
         print(f"[RAG sb_patch] {table}: {e}")
@@ -66,7 +67,7 @@ def _sb_rpc(fn_name, payload):
             f"{SUPABASE_URL}/rest/v1/rpc/{fn_name}",
             data=json.dumps(payload).encode(), headers=_sb_headers(), method="POST",
         )
-        with urllib.request.urlopen(req, timeout=6) as r:
+        with urllib.request.urlopen(req, timeout=3) as r:
             return json.loads(r.read()) or []
     except Exception as e:
         print(f"[RAG rpc] {fn_name}: {e}")
@@ -83,7 +84,7 @@ def embed(text):
             "https://api.openai.com/v1/embeddings", data=body, method="POST",
             headers={"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=8) as r:
+        with urllib.request.urlopen(req, timeout=2.5) as r:
             return json.loads(r.read())["data"][0]["embedding"]
     except Exception as e:
         print(f"[RAG embed] {e}")
@@ -226,7 +227,7 @@ def _fuse(lexical, vector, k=60):
     return [rows_by_id[rid] for rid in ranked_ids]
 
 
-def hybrid_search(phone, query, table, limit=4, exclude_ids=None, query_embedding=None):
+def hybrid_search(phone, query, table, limit=4, exclude_ids=None, query_embedding=None, *, backfill=True):
     """
     Hybrid BM25 + vector retrieval for one table, scoped to a single user.
     Returns a list of raw rows (dicts), ranked by fused relevance.
@@ -242,9 +243,11 @@ def hybrid_search(phone, query, table, limit=4, exclude_ids=None, query_embeddin
     if not phone or not query or not query.strip() or table not in TABLE_CONFIG:
         return []
     try:
-        backfill_embeddings(phone, table)
+        if backfill:
+            backfill_embeddings(phone, table)
         query_vec = query_embedding if query_embedding is not None else embed(query)
-        lexical = _lexical_search(phone, table, query, limit * 2)
+        keywords = re.sub(r"\b(find|show|search|for|look|up|previous|past|older|history|last|month|week|my|me|in|the|please|from)\b", " ",query,flags=re.I)
+        lexical = _lexical_search(phone, table, " ".join(keywords.split()) or query, limit * 2)
         vector = _vector_search(phone, table, query_vec, limit * 2)
         fused = _fuse(lexical, vector)
         if exclude_ids:
@@ -325,15 +328,24 @@ def backfill_knowledge_embeddings(limit=8):
             _sb_patch("knowledge_base", f"id=eq.{row['id']}", {"embedding": vec})
 
 
-def knowledge_search(query, limit=3, query_embedding=None):
+def knowledge_search(query, limit=3, query_embedding=None, *, backfill=True):
     """Hybrid BM25 + vector search over the curated knowledge_base. Pass the
     turn's shared query_embedding (see embed_query()) to avoid re-embedding."""
     if not query or not query.strip():
         return []
     try:
-        backfill_knowledge_embeddings()
+        if backfill:
+            backfill_knowledge_embeddings()
         query_vec = query_embedding if query_embedding is not None else embed(query)
         lexical = _sb_get(f"knowledge_base?fts=plfts.{quote(query)}&select=id,topic,title,content&limit={limit*2}")
+        if not lexical:
+            terms=set(re.findall(r"\w+",query.casefold()))
+            def relevance(row):
+                title=set(re.findall(r"\w+",str(row.get("title")).casefold()))
+                tags=set(re.findall(r"\w+",str(row.get("tags")).casefold()))
+                return 3*len(terms & title)+len(terms & tags)
+            candidates=_sb_get("knowledge_base?select=id,topic,title,content,tags&limit=80")
+            lexical=sorted(filter(relevance,candidates),key=relevance,reverse=True)[:limit*2]
         vector = _vector_search_knowledge(query_vec, limit * 2) if query_vec else []
         return _fuse(lexical, vector)[:limit]
     except Exception as e:

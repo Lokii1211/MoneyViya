@@ -1,3 +1,4 @@
+import {person,allocate} from '../lib/connections'
 // Lending — Track money given/taken with interest and reminders
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -53,12 +54,7 @@ export default function Lending() {
         ...(sent || []).filter(c => c.status === 'accepted'),
         ...(received || []).filter(c => c.status === 'accepted'),
       ]
-      const withNames = await Promise.all(accepted.map(async c => {
-        const otherPhone = c.member_phone === phone ? c.owner_phone : c.member_phone
-        const u = await api.getUser(otherPhone)
-        return { name: u?.name || otherPhone, phone: otherPhone, relation: c.relation }
-      }))
-      // De-dupe (a connection can appear from both directions)
+      const withNames=accepted.map(row=>person(row,phone))
       const seen = new Set()
       setContacts(withNames.filter(c => (seen.has(c.phone) ? false : (seen.add(c.phone), true))))
     } catch { setContacts([]) }

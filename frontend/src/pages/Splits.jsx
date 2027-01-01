@@ -1,3 +1,5 @@
+import {validAmount} from '../lib/account'
+import {person,allocate} from '../lib/connections'
 // Splits — Track who owes you, send reminders
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -62,11 +64,7 @@ export default function Splits() {
         ...(sent || []).filter(c => c.status === 'accepted'),
         ...(received || []).filter(c => c.status === 'accepted'),
       ]
-      const withNames = await Promise.all(accepted.map(async c => {
-        const otherPhone = c.member_phone === phone ? c.owner_phone : c.member_phone
-        const u = await api.getUser(otherPhone)
-        return { name: u?.name || otherPhone, phone: otherPhone }
-      }))
+      const withNames=accepted.map(row=>person(row,phone))
       const seen = new Set()
       setFriends(withNames.filter(c => (seen.has(c.phone) ? false : (seen.add(c.phone), true))))
     } catch { setFriends([]) }
@@ -91,40 +89,25 @@ export default function Splits() {
   const changeShares = (key, delta) => setMembers(prev => prev.map(m => m.key === key ? { ...m, shares: Math.max(1, Math.min(9, m.shares + delta)) } : m))
   const changeCustomAmount = (key, value) => setMembers(prev => prev.map(m => m.key === key ? { ...m, customAmount: value } : m))
 
-  const totalShares = members.reduce((s, m) => s + m.shares, 0)
   const total = Number(splitAmount) || 0
-
-  // Equal mode: proportional to shares (a 2x share pays double), with the
-  // rounding remainder folded into the last member so amounts always sum
-  // exactly to the bill total instead of being off by a few paise.
-  const equalAmounts = {}
-  if (splitMode === 'equal' && total > 0 && totalShares > 0) {
-    let allocated = 0
-    members.forEach((m, i) => {
-      if (i === members.length - 1) {
-        equalAmounts[m.key] = Math.round((total - allocated) * 100) / 100
-      } else {
-        const amt = Math.round((total * m.shares / totalShares) * 100) / 100
-        equalAmounts[m.key] = amt
-        allocated += amt
-      }
-    })
-  }
-
-  const customTotal = members.reduce((s, m) => s + (Number(m.customAmount) || 0), 0)
-  const customRemaining = Math.round((total - customTotal) * 100) / 100
+  const equalAmounts=allocate(splitAmount,members)
+  const customTotal=members.reduce((n,m)=>n+Math.round((Number(m.customAmount)||0)*100),0)
+  const customRemaining=(Math.round(total*100)-customTotal)/100
+  const invalidSplit=!validAmount(splitAmount)||members.length>100||(splitMode==='custom'?
+    customRemaining!==0||members.some(m=>!validAmount(m.customAmount)):
+    members.some(m=>!equalAmounts[m.key]))
 
   // Search by name OR phone number, so a long friends list is still fast to
   // find someone in.
   const friendSearchQuery = friendSearch.trim().toLowerCase()
   const filteredFriends = friendSearchQuery
-    ? friends.filter(f => f.name.toLowerCase().includes(friendSearchQuery) || f.phone.includes(friendSearchQuery.replace(/\D/g, '')))
+    ? friends.filter(f => f.name.toLowerCase().includes(friendSearchQuery) || (/^\d+$/.test(friendSearchQuery)&&f.phone.includes(friendSearchQuery)))
     : friends
 
   const handleSettle = async (id) => {
     setSettling(id)
     try {
-      await api.settleLending(id)
+      if(!await api.settleLending(id))throw Error()
       setLendings(prev => prev.map(l => l.id === id ? { ...l, status: 'settled', settled_at: new Date().toISOString() } : l))
       toast.show('Settled successfully!', 'success')
     } catch (e) {
@@ -140,30 +123,20 @@ export default function Splits() {
     if (!title) { toast.show('Enter a title', 'error'); return }
     if (!total || total <= 0) { toast.show('Enter a valid amount', 'error'); return }
     if (members.length < 1) { toast.show('Add at least one person to split with', 'error'); return }
-    if (splitMode === 'custom' && Math.abs(customRemaining) > 0.01) {
+    if (splitMode === 'custom' && customRemaining!==0) {
       toast.show(customRemaining > 0 ? `₹${customRemaining} still unassigned` : `₹${-customRemaining} over the total`, 'error')
       return
     }
 
+    if(invalidSplit||savingSplit)return toast.show('Check all shares and amounts','error')
     setSavingSplit(true)
     const amounts = splitMode === 'equal' ? equalAmounts : Object.fromEntries(members.map(m => [m.key, Number(m.customAmount) || 0]))
 
     try {
-      const created = []
-      for (const m of members) {
-        const amt = amounts[m.key]
-        if (!amt || amt <= 0) continue
-        const result = await api.addLending({
-          user_phone: phone,
-          person_name: m.name,
-          amount: amt,
-          type: 'given',
-          reason: `Split: ${title}${m.shares > 1 ? ` (${m.shares}x share)` : ''}`,
-          status: 'pending',
-        })
-        if (result) created.push(result)
-      }
-
+      const created=await api.addSplit(members.map(m=>({
+        person_name:m.name,amount:amounts[m.key],
+        reason:'Split: '+title+(splitMode==='equal'&&m.shares>1?' ('+m.shares+'x share)':'')
+      })))
       if (created.length > 0) {
         setLendings(prev => [...created, ...prev])
         toast.show(`Split created across ${created.length} ${created.length > 1 ? 'people' : 'person'}!`, 'success')
@@ -486,7 +459,7 @@ export default function Splits() {
               </>
             )}
 
-            <HapticButton fullWidth onClick={handleCreateSplit} disabled={savingSplit || !splitTitle.trim() || !total || members.length < 1 || (splitMode === 'custom' && Math.abs(customRemaining) > 0.01)}>
+            <HapticButton fullWidth onClick={handleCreateSplit} disabled={savingSplit || invalidSplit || !splitTitle.trim() || !total || members.length < 1 || (splitMode === 'custom' && customRemaining!==0)}>
               {savingSplit ? 'Creating Split...' : 'Create Split'}
             </HapticButton>
           </div>

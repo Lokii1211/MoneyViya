@@ -13,7 +13,7 @@ import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
 import { t, getLang } from '../lib/i18n'
-import { Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
+import { Plus, Flame, Target, BarChart3, Activity, CreditCard, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
 
 function getPeriod() {
   const h = new Date(Date.now() + 330*60000).getUTCHours()
@@ -171,7 +171,7 @@ export default function Home() {
             </button>
             <button className="habit-tile" onClick={()=>nav('/habits')}>
               <span>{tr("Today’s habits")}</span>
-              <b>{totalHabits ? todayDone+'/'+totalHabits : tr('Start')}</b>
+              <b className={totalHabits?"":"habit-start"}>{totalHabits ? todayDone+'/'+totalHabits : tr('Start')}</b>
               <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : tr('Add a habit')}</small>
             </button>
           <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
@@ -193,11 +193,11 @@ export default function Home() {
           <div className="daily-brief" style={{ borderRadius: 20 }}>
             <div className="brief-top">
               <span className="brief-label">
-                {period === 'morning' ? '☀️' : period === 'evening' ? '\u{1F305}' : period === 'night' ? '\u{1F319}' : '\u{1F324}️'} Daily Brief
+                {period === 'morning' ? '☀️' : period === 'evening' ? '\u{1F305}' : period === 'night' ? '\u{1F319}' : '\u{1F324}️'} {tr("Daily Brief")}
               </span>
               <button className="brief-viewall" onClick={() => nav('/reminders')}>{tr("Reminders")} {'→'}</button>
             </div>
-            <div className="brief-headline">{emptyBrief ? 'Things to try' : 'Today’s updates'}</div>
+            <div className="brief-headline">{tr(emptyBrief ? 'Things to try' : 'Today’s updates')}</div>
             <div className="brief-list stagger">
               {briefItems.slice(0, 3).map((item, i) => (
                 <div
@@ -206,7 +206,7 @@ export default function Home() {
                   style={{ animationDelay: `${i * 0.08}s`, animationFillMode: 'backwards' }}
                   onClick={() => nav(item.to || '/chat?q=daily+briefing')}
                 >
-                  <span className="brief-item-icon">{item.icon}</span><span>{item.text}</span>
+                  <span className="brief-item-icon">{item.icon}</span><span>{tr(item.text)}</span>
                   <ChevronRight size={14} className="brief-item-chevron" />
                 </div>
               ))}
@@ -245,7 +245,7 @@ export default function Home() {
             <div className="home-section">
               <div className="section-head">
                 <span className="title-m title-m-15">{'\u{1F3AF}'} {tr("My goals")}</span>
-                <button className="btn-ghost body-s" onClick={() => nav('/goals')}>All Goals {'→'}</button>
+                <button className="btn-ghost body-s" onClick={() => nav('/goals')}>{tr("Goals")} {'→'}</button>
               </div>
               <div className="goal-scroll">
                 {goals.slice(0, 4).map((g, i) => {
@@ -329,7 +329,7 @@ export default function Home() {
                       <div className="body-s text-secondary">{b.due_date ? new Date(b.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short',timeZone:'Asia/Kolkata' }) : 'No date'}</div>
                     </div>
                     <div className="num-s" style={{ fontWeight: 600, color: dotColor }}>{formatINR(b.amount)}</div>
-                    {daysLeft <= 1 && <button className="bill-pay-btn ripple">Pay Now</button>}
+                    {daysLeft <= 1 && <button className="bill-pay-btn ripple">Review</button>}
                   </div>
                 )
               })}
@@ -340,10 +340,6 @@ export default function Home() {
         </>
       )}
     </div>
-    {/* Ask Viya FAB — bottom-right */}
-    <button className="viya-fab-fixed" onClick={() => nav('/chat')} aria-label="Ask Viya" title="Ask Viya">
-      <MessageCircle size={22} />
-    </button>
     </>
   )
 }

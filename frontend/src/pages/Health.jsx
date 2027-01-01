@@ -264,7 +264,7 @@ export default function Health() {
           </div>
         </div>
         <span className="hl-score-badge" style={{ background: score >= 70 ? 'rgba(0,229,176,0.15)' : score >= 40 ? 'rgba(255,149,0,0.15)' : 'rgba(255,112,98,0.15)', color: score >= 70 ? '#00E5B0' : score >= 40 ? '#FF9500' : '#FF7062' }}>
-          {score} score
+          {score}% logged
         </span>
       </div>
 
@@ -467,7 +467,7 @@ export default function Health() {
                     </button>
                   ))}
                 </div>
-                {data.mood && (
+                {validLog('mood',data.mood) && (
                   <div className="text-success mt-12" style={{fontWeight:600,fontSize:13}}>
                     Today's mood logged! ✓
                   </div>
@@ -476,14 +476,14 @@ export default function Health() {
               <div className="section-head mb-8">
                 <span className="title-m title-m-14">Mood History</span>
               </div>
-              {history.filter(h => h.mood).length === 0 ? (
+              {history.filter(h => validLog('mood',h.mood)).length === 0 ? (
                 <div className="empty-state-card">
                   <div className="empty-emoji">😊</div>
                   <h3>No mood history yet</h3>
                   <p>Log daily to see your mood patterns</p>
                 </div>
               ) : (
-                history.filter(h => h.mood).slice(0, 10).map((h, i) => {
+                history.filter(h => validLog('mood',h.mood)).slice(0, 10).map((h, i) => {
                   const m = MOODS.find(x => x.value === h.mood) || { emoji:'😐', label:h.mood }
                   return (
                     <div key={i} className="info-row">
