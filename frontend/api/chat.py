@@ -445,59 +445,44 @@ def get_context(phone, message=None):
                 lines = [f"  {t.get('type','')}: ₹{t.get('amount',0)} ({t.get('category','')}) {t.get('description','')}" for t in txns]
                 ctx_parts.append("Recent txns:\n" + "\n".join(lines))
 
-        # Hybrid retrieval (BM25 + vector) for question-specific context
-        if message:
-            q_vec = _rag.embed_query(message)
-            recent_ids = {t.get("id") for t in (txns if 'txns' in locals() and txns else [])}
-            related_txns = _rag.format_matches("transactions", _rag.hybrid_search(short, message, "transactions", limit=3, exclude_ids=recent_ids, query_embedding=q_vec))
-            if related_txns:
-                ctx_parts.append("Relevant past transactions (matched to this question):\n  " + "\n  ".join(related_txns))
-            related_goal_rows = _rag.hybrid_search(short, message, "goals", limit=2, query_embedding=q_vec)
-            related_goals = _rag.format_matches("goals", related_goal_rows)
-            if related_goals:
-                ctx_parts.append("Relevant goals:\n  " + "\n  ".join(related_goals))
-            related_bills = _rag.format_matches("bills_and_dues", _rag.hybrid_search(short, message, "bills_and_dues", limit=2, query_embedding=q_vec))
-            if related_bills:
-                ctx_parts.append("Relevant bills:\n  " + "\n  ".join(related_bills))
-            related_kb = _rag.format_knowledge(_rag.knowledge_search(message, limit=2, query_embedding=q_vec))
-            if related_kb:
-                ctx_parts.append("Vetted financial knowledge (ground advice in these facts):\n  " + "\n  ".join(related_kb))
-            related_habits = _rag.format_matches("habits", _rag.hybrid_search(short, message, "habits", limit=2, query_embedding=q_vec))
-            if related_habits:
-                ctx_parts.append("Relevant habits:\n  " + "\n  ".join(related_habits))
-            related_health = _rag.format_matches("health_logs", _rag.hybrid_search(short, message, "health_logs", limit=2, query_embedding=q_vec))
-            if related_health:
-                ctx_parts.append("Relevant past health logs (matched to this question):\n  " + "\n  ".join(related_health))
-            related_meals = _rag.format_matches("meals", _rag.hybrid_search(short, message, "meals", limit=2, query_embedding=q_vec))
-            if related_meals:
-                ctx_parts.append("Relevant meals:\n  " + "\n  ".join(related_meals))
-            related_lending = _rag.format_matches("lending", _rag.hybrid_search(short, message, "lending", limit=3, query_embedding=q_vec))
-            if related_lending:
-                ctx_parts.append("Relevant lending/borrowing:\n  " + "\n  ".join(related_lending))
-            related_investments = _rag.format_matches("investments", _rag.hybrid_search(short, message, "investments", limit=3, query_embedding=q_vec))
-            if related_investments:
-                ctx_parts.append("Relevant investments:\n  " + "\n  ".join(related_investments))
-            related_medicines = _rag.format_matches("medicines", _rag.hybrid_search(short, message, "medicines", limit=2, query_embedding=q_vec))
-            if related_medicines:
-                ctx_parts.append("Relevant medicines:\n  " + "\n  ".join(related_medicines))
-            related_journal = _rag.format_matches("journal", _rag.hybrid_search(short, message, "journal", limit=2, query_embedding=q_vec))
-            if related_journal:
-                ctx_parts.append("Relevant journal entries:\n  " + "\n  ".join(related_journal))
-            related_emails = _rag.format_matches("emails", _rag.hybrid_search(short, message, "emails", limit=2, query_embedding=q_vec))
-            if related_emails:
-                ctx_parts.append("Relevant emails (from connected Gmail, if any):\n  " + "\n  ".join(related_emails))
+        # The RPC already has recent entries, totals, goals, bills, habits and debts.
+        # Look up older matches only on request. Do not backfill vectors on a chat turn.
+        query = (message or "").casefold()
+        topics = {
+            "health_logs": r"steps?|water|sleep|weight|vitals|health|glasses|thanni",
+            "meals": r"meal|ate |breakfast|lunch|dinner|calorie|saap",
+            "medicines": r"medicin|pill|dose|tablet|marun",
+            "investments": r"invest|portfolio|mutual fund|\bsip\b|stocks?",
+            "lending": r"lent|borrow|loan|debt|kadan",
+            "habits": r"habit|routine|streak|workout|jog|exercise|check.in",
+            "goals": r"goal|target|savings?",
+            "bills_and_dues": r"bill|due|emi\b",
+            "journal": r"journal|diary",
+            "emails": r"email|gmail|inbox",
+        }
+        topics_requested = {t for t, pattern in topics.items() if re.search(pattern, query)}
+        if re.search(r"\b(find|search|look up|previous|past|older|history|last month|last week)\b", query):
+            table = next((t for t in topics if t in topics_requested), "transactions")
+            hits = _rag._lexical_search(short, table, message, 3)
+            matches = _rag.format_matches(table, hits)
+            if matches:
+                ctx_parts.append("Selected matching records (not totals):\n" + "\n".join(matches))
+            else:
+                ctx_parts.append("No reliable historical match. Do not guess.")
+        if re.search("morning|night review|recap", query):
+            topics_requested.update(["health_logs", "habits"])
 
-        habits = sb_get(f"habits?phone=eq.{short}&select=name,icon,current_streak&order=current_streak.desc&limit=8")
+        habits = sb_get(f"habits?phone=eq.{short}&select=name,icon,current_streak&order=current_streak.desc&limit=8") if "habits" in topics_requested else []
         if habits:
             ctx_parts.append("Habits: " + ", ".join(f"{h.get('icon','')}{h.get('name','')}({h.get('current_streak',0)}d)" for h in habits))
 
-        checkins = sb_get(f"habit_checkins?phone=eq.{short}&checked_date=eq.{TODAY}&select=habit_id")
+        checkins = sb_get(f"habit_checkins?phone=eq.{short}&checked_date=eq.{TODAY}&select=habit_id") if habits else []
         if habits:
             ctx_parts.append(f"Today habits done: {len(checkins)}/{len(habits)}")
 
         # Real logged vitals — was completely absent before Phase 5, so any
         # health advice was ungrounded. Last log plus a short recent trend.
-        recent_health = sb_get(f"health_logs?phone=eq.{short}&select=log_date,steps,water_glasses,sleep_hours,mood,weight&order=log_date.desc&limit=5")
+        recent_health = sb_get(f"health_logs?phone=eq.{short}&select=log_date,steps,water_glasses,sleep_hours,mood,weight&order=log_date.desc&limit=5") if "health_logs" in topics_requested else []
         if recent_health:
             latest = recent_health[0]
             ctx_parts.append(f"Latest health log ({latest.get('log_date','')}): {latest.get('steps',0)} steps, {latest.get('water_glasses',0)} glasses water, {latest.get('sleep_hours',0)}h sleep, mood {latest.get('mood','')}" + (f", weight {latest.get('weight')}kg" if latest.get('weight') else ""))
@@ -506,25 +491,25 @@ def get_context(phone, message=None):
                 avg_water = sum(float(h.get('water_glasses') or 0) for h in recent_health) / len(recent_health)
                 ctx_parts.append(f"Last {len(recent_health)} days avg: {avg_sleep:.1f}h sleep, {avg_water:.1f} glasses water/day")
 
-        goals = sb_get(f"goals?phone=eq.{short}&status=eq.active&select=name,current_amount,target_amount&limit=4")
+        goals = sb_get(f"goals?phone=eq.{short}&status=eq.active&select=name,current_amount,target_amount&limit=4") if not rpc_data and "goals" in topics_requested else []
         if goals:
             ctx_parts.append("Goals: " + ", ".join(f"{g.get('name','')} ₹{g.get('current_amount',0)}/₹{g.get('target_amount',0)}" for g in goals))
 
-        bills = sb_get(f"bills_and_dues?phone=eq.{short}&status=neq.paid&select=name,amount,due_date&order=due_date.asc&limit=3")
+        bills = sb_get(f"bills_and_dues?phone=eq.{short}&status=neq.paid&select=name,amount,due_date&order=due_date.asc&limit=3") if not rpc_data and "bills_and_dues" in topics_requested else []
         if bills:
             ctx_parts.append("Upcoming bills: " + ", ".join(f"{b.get('name','')} ₹{b.get('amount',0)}" for b in bills))
 
-        investments = sb_get(f"investments?phone=eq.{short}&select=invested_amount,current_value&limit=50")
+        investments = sb_get(f"investments?phone=eq.{short}&select=invested_amount,current_value&limit=50") if "investments" in topics_requested else []
         if investments:
             total_invested = sum(float(i.get('invested_amount') or 0) for i in investments)
             total_value = sum(float(i.get('current_value') or i.get('invested_amount') or 0) for i in investments)
             ctx_parts.append(f"Portfolio: ₹{total_invested:,.0f} invested across {len(investments)} holding(s), now worth ₹{total_value:,.0f}")
 
-        medicines = sb_get(f"medicines?phone=eq.{short}&active=eq.true&select=name,time,frequency&order=time.asc&limit=6")
+        medicines = sb_get(f"medicines?phone=eq.{short}&active=eq.true&select=name,time,frequency&order=time.asc&limit=6") if "medicines" in topics_requested else []
         if medicines:
             ctx_parts.append("Active medicines: " + ", ".join(f"{m.get('name','')} ({m.get('frequency','daily')} at {m.get('time','')})" for m in medicines))
 
-        lending = sb_get(f"lending?user_phone=eq.{short}&status=eq.pending&select=type,person_name,amount,has_interest,interest_rate,due_date&limit=6")
+        lending = sb_get(f"lending?user_phone=eq.{short}&status=eq.pending&select=type,person_name,amount,has_interest,interest_rate,due_date&limit=6") if "lending" in topics_requested else []
         if lending:
             lent = [l for l in lending if l.get("type") == "given"]
             borrowed = [l for l in lending if l.get("type") == "taken"]
@@ -533,12 +518,12 @@ def get_context(phone, message=None):
             if borrowed:
                 ctx_parts.append("Money borrowed (pending): " + ", ".join(f"₹{l.get('amount',0)} from {l.get('person_name','')}" for l in borrowed))
 
-        memories = sb_get(f"viya_memory?phone=eq.{short}&select=content&order=importance.desc&limit=8")
+        memories = sb_get(f"viya_memory?phone=eq.{short}&select=content&order=importance.desc&limit=8") if re.search("remember|memory|preference|recall", query) else []
         if memories:
             ctx_parts.append("Remembered: " + " | ".join(m.get('content','') for m in memories))
 
     except Exception as e:
-        ctx_parts.append(f"(context error: {e})")
+        ctx_parts.append("Partial context only. Never infer missing records.")
 
     return "\n".join(ctx_parts) or "No data yet."
 
@@ -859,7 +844,7 @@ def call_groq(messages, *, parsing=False):
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=5 if parsing else 15) as r:
+            with urllib.request.urlopen(req, timeout=5 if parsing else 10) as r:
                 data = json.loads(r.read())
                 return data["choices"][0]["message"]["content"], None
         except urllib.error.HTTPError as e:
@@ -1042,12 +1027,21 @@ def plan_fields(message):
 
 
 def process_message(phone, message, history=None, *, review_money=False):
-    context = get_context(phone, message)
+    # General coaching does not require private records, history or write access.
+    advice = bool(re.search(r"\b(tips?|advice|suggestions?|ideas?|how (?:can|do) i|what is|explain)\b", message, re.I)
+                  and not re.search(r"\b(my|mine|our|logged|balance|history|check|based on|summary)\b", message, re.I))
+    context = "" if advice else get_context(phone, message)
     current = india_now().date()
     system = (SYSTEM_PROMPT.replace("{today_ist}", current.isoformat())
               .replace("{tomorrow_ist}", (current + timedelta(days=1)).isoformat())
               .replace("{context}", context))
 
+    if advice:
+        system = ("You are Viya, a practical money and habits coach. Match the user's language, "
+                  "including Tanglish. Answer briefly with one specific next step. Give only general "
+                  "education. No investment or medical recommendations. No account access or actions. "
+                  "Do not claim to have logged anything or invent personal details.")
+        history = []
     msgs = [{"role": "system", "content": system}]
     for h in (history or [])[-10:]:
         role = h.get("role", "user")
@@ -1056,8 +1050,14 @@ def process_message(phone, message, history=None, *, review_money=False):
     msgs.append({"role": "user", "content": message})
 
     raw, error = call_groq(msgs)
-    if error:
+    if error or not raw:
+        if advice and re.search(r"impulse|shopping|overspend", message, re.I):
+            return ("Quick tip while AI is unavailable: move one non-essential item to a wish list. "
+                    "Wait 24 hours and check your budget before deciding."), []
         return "I couldn’t reach the AI service. Please try again. Nothing was logged.", []
+
+    if advice and any(line.strip().upper().startswith("ACTION:") for line in raw.splitlines()):
+        return "I can offer a suggestion here. Nothing was recorded. What would you like to improve?", []
 
     # Split ACTION lines from message text
     lines = raw.split("\n")

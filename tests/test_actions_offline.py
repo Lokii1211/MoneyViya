@@ -226,5 +226,23 @@ if __name__ == "__main__":
         reply, actions=chat.process_message("9000000000","Considering dinner",review_money=True)
         assert not actions and "Nothing was logged" in reply
         writes.assert_not_called()
+    with patch.object(chat,"get_context") as ctx, patch.object(chat,"sb_post",return_value={}), patch.object(chat,"call_groq",return_value=("Make a list.",None)) as llm:
+        reply, actions=chat.process_message("9000000000","Give me one tip to avoid impulse shopping", [{"role":"user","content":"private sample"}], review_money=True)
+        assert reply=="Make a list." and not actions
+        ctx.assert_not_called()
+        assert "private sample" not in str(llm.call_args)
+    with patch.object(chat,"call_groq",return_value=("ACTION:CREATE_HABIT:Walk:X",None)), patch.object(chat,"execute_actions") as writes:
+        reply,actions=chat.process_message("9000000000","One practical tip please")
+        assert not actions and "Nothing was recorded" in reply
+        writes.assert_not_called()
+    with patch.object(chat,"sb_post",return_value={"user":{"name":"Sample"},"month_income":25000}) as rpc, patch.object(chat,"sb_get") as read, patch.object(chat._rag,"hybrid_search") as hybrid:
+        assert "25,000" in chat.get_context("9000000000","Can you summarise my finances?")
+        rpc.assert_called_once()
+        read.assert_not_called()
+        hybrid.assert_not_called()
+    with patch.object(chat,"sb_post",return_value={"user":{"name":"Sample"}}), patch.object(chat,"sb_get",return_value=[]), patch.object(chat._rag,"_lexical_search",return_value=[]) as search:
+        chat.get_context("9000000000","Find my previous bills")
+        search.assert_called_once_with("9000000000","bills_and_dues","Find my previous bills",3)
+    print("General advice isolation, action blocking and scoped context passed")
     print("Read-only plan extraction and AI financial action guard passed")
     main()
