@@ -11,7 +11,7 @@ export function reportIntent(text){
   // Narrow vocabulary so a bill, named category, plan or log never becomes a generic total.
   if(q.length>128||/[₹\d]/.test(q.replace('7 days','days'))||
     /\b(add|set|remind|paid|log|record|buy|create|plan a|every|how to|why|compare|vs|for|on|by|food|travel|rent|lunch|salary|shopping|category|categories|limit change)\b/.test(q))return
-  if(/^(weekly|monthly|this week|this month|last week|last month)$/.test(q)||
+  if(/^(weekly|monthly|this week|this month|last week|last month|today|tdy|yesterday|tomorrow|tmrw|இன்று|நாளை)[?!. ]*$/.test(q)||
     /\b(spent|spend|spending|expenses?|income|balance|saved|savings?|budget|targets?|goals?|summary|report|total|earnings?|earned|overview|selavu|varavu|evlo|evalo|reminders?)\b|செலவு|வரவு|இலக்கு|சுருக்கம்/.test(q)){
     if(/\b(tomorrow|tmrw|tmr|tmw|naalaiku|nalaiku|naalai)\b|நாளை/.test(q))return 'Tomorrow'
     if(/\b(yesterday|yday|nethu)\b|நேற்று/.test(q))return 'Yesterday'
@@ -39,7 +39,7 @@ export async function periodReport(api,phone,period,lang){
     if(goals.length)lines.push(ta?'இன்று மேலும் சேமிக்காவிட்டால், நாளை முதல் தினமும்':'Daily from tomorrow if savings stay unchanged today')
     for(const [g,p] of goals)lines.push(g.name+' · '+(p.perDay?money(p.perDay):(ta?'தேதியைச் சரிபார்க்கவும்':'Review deadline')))
     if(!goals.length)lines.push(ta?'சேமிப்பு இலக்கு இல்லை':'No active savings target.')
-    const due=(h.reminders||[]).filter(r=>dueOn(r,day)).map(r=>r.time.slice(0,5)+' '+r.title).sort()
+    const due=(h.reminders||[]).filter(r=>dueOn(r,day)).map(r=>String(r.time||'').slice(0,5)+' '+r.title).sort()
     lines.push((ta?'நினைவூட்டல்கள் ':'Reminders ')+due.length,...due)
     return lines.join('\n')
   }

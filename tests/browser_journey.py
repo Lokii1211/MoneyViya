@@ -239,6 +239,20 @@ with sync_playwright() as pw:
         screen('period-reports')
         page.get_by_role('button',name='Voice',exact=True).click()
         page.get_by_role('button',name='Close voice',exact=True).click()
+        page.add_init_script("""window.SpeechRecognition=class {
+            start(){this.onresult({results:[[{transcript:'today expenses'}]]})}
+            stop(){this.onend()}
+            abort(){}
+        }""")
+        page.reload()
+        page.get_by_role('button',name='Voice',exact=True).click()
+        page.get_by_role('button',name='Start Recording').click()
+        page.get_by_role('button',name='Review text').click()
+        expect(draft).to_have_value('today expenses')
+        draft.fill('first line\\nsecond line\\nthird line')
+        assert draft.bounding_box()['height']>70
+        draft.fill('')
+        assert draft.bounding_box()['height']<=50
         page.set_viewport_size(dict(width=320,height=740))
         page.goto(ROOT+'/family')
         page.get_by_label("Invite by Viya phone number").fill('0000000153')

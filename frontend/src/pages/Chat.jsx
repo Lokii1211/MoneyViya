@@ -54,7 +54,7 @@ function ActionBadge({ action }) {
     habit_already: { icon: '✅', label: `${action.name} already done`, color: '#888', bg: 'rgba(136,136,136,0.1)' },
     goal:       { icon: '🎯', label: `Goal: ${action.name} (₹${action.target?.toLocaleString('en-IN')})`, color: '#7C6AF9', bg: 'rgba(124,106,249,0.12)' },
     new_habit:  { icon: '✨', label: `New habit: ${action.name}`, color: '#00E5B0', bg: 'rgba(0,229,176,0.1)' },
-    health:     { icon: '❤️', label: `Health logged${action.steps ? ` · ${action.steps.toLocaleString()} steps` : ''}${action.water ? ` · ${action.water}L` : ''}`, color: '#FF7062', bg: 'rgba(255,112,98,0.12)' },
+    health:     { icon: '❤️', label: `Health logged${action.steps ? ` · ${action.steps.toLocaleString()} steps` : ''}${action.water ? ` · ${action.water} glasses` : ''}`, color: '#FF7062', bg: 'rgba(255,112,98,0.12)' },
     memory:     { icon: '🧠', label: `Remembered: ${action.key}`, color: '#7C6AF9', bg: 'rgba(124,106,249,0.1)' },
     habit_not_found: { icon: '⚠️', label: `Habit not found — add it first!`, color: '#FF9500', bg: 'rgba(255,149,0,0.1)' },
   }
@@ -91,21 +91,14 @@ const CARD_CFG = {
 
 // ── Contextual quick replies ──────────────────────────────────────────────────
 function getQuickReplies(last) {
-  if (!last) return []
-  const l = last.toLowerCase()
-  if (l.includes('expense') || l.includes('₹') || l.includes('spent'))
-    return ['Add another', 'Monthly summary', 'Set budget alert']
-  if (l.includes('habit') || l.includes('streak') || l.includes('workout'))
-    return ['Check all habits', 'Check-in another', 'View streak']
-  if (l.includes('remind') || l.includes('reminder'))
-    return ['Add another reminder', 'View all reminders']
-  if (l.includes('goal'))
-    return ['Add money to goal', 'Create new goal', 'View all goals']
-  if (l.includes('brief') || l.includes('summary'))
-    return ['Handle bills', 'Check goals', 'Log expense']
-  if (l.includes('invest') || l.includes('sip') || l.includes('mutual fund'))
-    return ['Best SIPs for me', 'How to start SIP?', 'Compare funds']
-  return ['Tell me more', 'What else can I do?']
+  if(!last)return []
+  if(/viya guide|emergency fund|savings? goal/i.test(last))
+    return ['My goals','Plan a purchase','Daily reminder']
+  if(/habit|streak|workout|reminder/i.test(last))
+    return ['Habits','Reminders','Tomorrow target']
+  if(/expense|₹|spent|summary/i.test(last))
+    return ['Today expenses','This week','This month']
+  return ['My goals','Today expenses']
 }
 
 // ── Main Chat component ───────────────────────────────────────────────────────
@@ -228,10 +221,17 @@ export default function Chat() {
     clearInterval(recTimerRef.current)
     const rec=recognitionRef.current
     recognitionRef.current=null
-    rec?.abort()
+    if(rec){
+      rec.onend=rec.onresult=rec.onerror=null
+      rec.abort()
+    }
     setRecording(false)
   }
-  useEffect(()=>()=>{clearInterval(recTimerRef.current);recognitionRef.current?.abort()},[])
+  useEffect(()=>()=>{clearInterval(recTimerRef.current)
+    const rec=recognitionRef.current
+    recognitionRef.current=null
+    rec?.abort()
+  },[])
 
   function startRecording(){
     if(!voiceSupported||recognitionRef.current)return
@@ -264,7 +264,7 @@ export default function Chat() {
     sending.current=true
     const documentMode=attachment && !text
     if(!text){setAttachment(false);setFileNotice('');setInput('')}
-    if(inputRef.current)inputRef.current.style.height='auto'
+    if(!text&&inputRef.current)inputRef.current.style.height='auto'
     setShowActions(false)
     setShowAttach(false)
 
@@ -374,7 +374,7 @@ export default function Chat() {
 
       {/* Header */}
       <div className="chat-hdr">
-        <button className="back-btn" onClick={() => nav(-1)} style={{ flexShrink: 0 }}><ArrowLeft size={20}/></button>
+        <button className="back-btn" aria-label="Home" onClick={() => nav("/")} style={{ flexShrink: 0 }}><ArrowLeft size={20}/></button>
         <div className="chat-hdr-avatar">
           <img src="/logo-192.png" alt="Viya" className="chat-hdr-img" />
           <div className="chat-hdr-dot" />
@@ -403,7 +403,7 @@ export default function Chat() {
             <div className="chat-suggestions-label">Try asking:</div>
             <div className="chat-suggestions-row">
               {SUGGESTIONS.map((s, i) => (
-                <button key={i} className="chat-suggestion-chip" onClick={() => { setInput(s.text); inputRef.current?.focus() }}>
+                <button key={i} className="chat-suggestion-chip" onClick={() => { setAttachment(false); setFileNotice(""); setInput(s.text); inputRef.current?.focus() }}>
                   <span>{s.emoji}</span>
                   <span>{s.text}</span>
                 </button>
@@ -499,7 +499,7 @@ export default function Chat() {
       {quickReplies.length > 0 && !loading && messages.length > 2 && (
         <div className="chat-replies-row">
           {quickReplies.map((r, i) => (
-            <button key={i} onClick={() => sendMsg(r)} className="chat-reply-pill">{r}</button>
+            <button key={i} onClick={() => ['Habits','Reminders'].includes(r)?nav('/'+r.toLowerCase()):sendMsg(r)} className="chat-reply-pill">{tr(r)}</button>
           ))}
         </div>
       )}
@@ -514,7 +514,7 @@ export default function Chat() {
           <div className="chat-qa-grid">
             {QUICK_ACTIONS.map((a, i) => (
               <button key={i} className="chat-qa-btn"
-                onClick={() => { setInput(a.prompt); setShowActions(false); inputRef.current?.focus() }}>
+                onClick={() => { setAttachment(false); setFileNotice(""); setInput(a.prompt); setShowActions(false); inputRef.current?.focus() }}>
                 <span className="chat-qa-emoji">{a.emoji}</span>
                 <span className="chat-qa-label">{a.label}</span>
               </button>

@@ -14,6 +14,8 @@ returns lexical (full-text search) matches — it just skips the vector half.
 
 import os
 import re
+import math
+from collections import Counter
 import json
 import urllib.request
 import urllib.error
@@ -328,9 +330,35 @@ def backfill_knowledge_embeddings(limit=8):
             _sb_patch("knowledge_base", f"id=eq.{row['id']}", {"embedding": vec})
 
 
+def _guide_vectors(query, rows, limit):
+    """Rank the small public library with sparse TF-IDF vectors on a cold dense index."""
+    def tokens(text):
+        return re.findall(r"\w+",text.casefold())
+    query_counts=Counter(tokens(query))
+    docs=[]
+    frequencies=Counter()
+    for row in rows:
+        title=str(row.get("title") or "")
+        tags=" ".join(row.get("tags") or []) if isinstance(row.get("tags"),list) else str(row.get("tags") or "")
+        counts=Counter(tokens((title+" ")*4+tags+" "+str(row.get("content") or "")[:800]))
+        frequencies.update(counts.keys())
+        docs.append((row,counts))
+    def unit(counts):
+        v={word:(1+math.log(tf))*(1+math.log((1+len(docs))/(1+frequencies[word]))) for word,tf in counts.items()}
+        length=math.sqrt(sum(x*x for x in v.values())) or 1
+        return {k:x/length for k,x in v.items()}
+    q=unit(query_counts)
+    ranked=[]
+    for row,counts in docs:
+        vec=unit(counts)
+        score=sum(x*vec.get(k,0) for k,x in q.items())
+        if score>=.10:
+            ranked.append((score,row))
+    return [row for _,row in sorted(ranked,key=lambda item:-item[0])[:limit]]
+
+
 def knowledge_search(query, limit=3, query_embedding=None, *, backfill=True):
-    """Hybrid BM25 + vector search over the curated knowledge_base. Pass the
-    turn's shared query_embedding (see embed_query()) to avoid re-embedding."""
+    """Fuse full text and semantic matches, falling back to a sparse guide index."""
     if not query or not query.strip():
         return []
     try:
@@ -338,18 +366,13 @@ def knowledge_search(query, limit=3, query_embedding=None, *, backfill=True):
             backfill_knowledge_embeddings()
         query_vec = query_embedding if query_embedding is not None else embed(query)
         lexical = _sb_get(f"knowledge_base?fts=plfts.{quote(query)}&select=id,topic,title,content&limit={limit*2}")
-        if not lexical:
-            terms=set(re.findall(r"\w+",query.casefold()))
-            def relevance(row):
-                title=set(re.findall(r"\w+",str(row.get("title")).casefold()))
-                tags=set(re.findall(r"\w+",str(row.get("tags")).casefold()))
-                return 3*len(terms & title)+len(terms & tags)
-            candidates=_sb_get("knowledge_base?select=id,topic,title,content,tags&limit=80")
-            lexical=sorted(filter(relevance,candidates),key=relevance,reverse=True)[:limit*2]
         vector = _vector_search_knowledge(query_vec, limit * 2) if query_vec else []
+        if not vector:
+            rows=_sb_get("knowledge_base?select=id,topic,title,content,tags&limit=80")
+            vector=_guide_vectors(query,rows,limit*2)
         return _fuse(lexical, vector)[:limit]
     except Exception as e:
-        print(f"[RAG knowledge_search] {e}")
+        print(f"[RAG knowledge_search] {type(e).__name__}")
         return []
 
 

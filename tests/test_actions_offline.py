@@ -263,6 +263,14 @@ if __name__ == "__main__":
             vision.return_value=io.BytesIO(json.dumps({"choices":[{"message":{"content":output}}]}).encode())
             receipt,_=chat.call_groq_vision("synthetic")
             assert bool(receipt)==(amt==42.35)
+    guides=[dict(id=1,title="Emergency fund",content="rainy day"),dict(id=2,title="Index fund"),dict(id=3,title="SIP")]
+    with patch.object(chat._rag,"embed",return_value=None),patch.object(chat._rag,"_sb_get",side_effect=[[],guides]):
+        assert chat._rag.knowledge_search("emergency fund",1,backfill=False)==guides[:1]
+    with patch.object(chat,"sb_post") as write:
+        for command in ["CREATE_REMINDER:Test:09:30:weekly:Funday","CREATE_REMINDER:Test:09:30:monthly:0",
+                        "CREATE_REMINDER:Test:09:30:once:2020-10-01","LOG_HEALTH:0:0:0","LOG_HEALTH:0:-1:0"]:
+            assert not chat.execute_actions(["ACTION:"+command],"9000000000")[0]["ok"]
+        write.assert_not_called()
     print("Read-only files, guide, hybrid ranking and receipt validation passed")
     print("General advice isolation, action blocking and scoped context passed")
     print("Read-only plan extraction and AI financial action guard passed")

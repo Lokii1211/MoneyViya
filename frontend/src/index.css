@@ -4303,7 +4303,17 @@ html:not([lang="en"]) .qa-btn-label{white-space:normal;line-height:1.4}
 .chat-root .chat-hdr-sub{color:#d2eddc}
 .chat-root .chat-brief-pill{background:#d6fd83;color:#0b3326;border:0}
 .chat-root .chat-msgs{min-height:0;background:radial-gradient(ellipse at top,#4cb77f11,transparent 63%),var(--bg);overflow-anchor:none}
-.chat-root .chat-row{flex-shrink:0}
+.chat-root .chat-row{flex-shrink:0;align-items:flex-start}
+.chat-root .chat-row-avatar{margin-top:4px}
+.chat-root .chat-row.assistant .chat-row-col{max-width:calc(100% - 36px)}
+.chat-root .chat-row .chat-bubble{max-width:100%;display:block;box-sizing:border-box;font-size:15px;line-height:1.55}
+.chat-root .chat-row .chat-bubble.assistant{border-radius:5px 18px 18px 18px}
+.chat-root .chat-row .chat-bubble.user{border-radius:18px 5px 18px 18px}
+.chat-root .chat-row .chat-time,.chat-root .chat-row button[aria-label="Read message aloud"] span{font-size:11px!important;color:var(--text2)}
+.chat-root .chat-replies-row{flex-shrink:0;max-width:100%;overflow-x:auto}
+.chat-root .chat-reply-pill{min-height:38px;flex-shrink:0}
+.chat-root .chat-bar .chat-bar-send.voice{color:var(--text2)}
+.chat-root .chat-bar .chat-bar-send.send{box-shadow:0 3px 10px #08453726}
 .chat-root .chat-row-col{min-width:0}
 .chat-root .chat-bubble.user,.chat-root .chat-bar-send.send{background:linear-gradient(135deg,#086348,#064132);color:#fff}
 .chat-root .chat-bar{align-items:center;background:color-mix(in srgb,var(--surface) 90%,transparent);gap:5px;padding:10px 8px}
