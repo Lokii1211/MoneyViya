@@ -1,3 +1,5 @@
+import CoachCard from '../components/CoachCard'
+import { coachReply } from '../lib/coachReply'
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders } from '../lib/account'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -9,12 +11,12 @@ import { timeAgo } from '../lib/utils'
 
 // ── Suggestion chips ──────────────────────────────────────────────────────────
 const SUGGESTIONS = [
-  { text: 'How to save ₹1 lakh this year?', emoji: '💰' },
+  { text: 'Bike ₹60,000 vaanganum in 6 months', emoji: '💰' },
   { text: 'Spent 500 on lunch', emoji: '🍔' },
   { text: 'Done with morning workout', emoji: '🏋️' },
-  { text: 'Best SIP for beginners?', emoji: '📈' },
-  { text: 'Remind me at 9pm to journal', emoji: '🔔' },
-  { text: 'Give me my daily brief', emoji: '📊' },
+  { text: 'How much did I earn this month?', emoji: '📈' },
+  { text: 'Remind me daily at 9pm', emoji: '🔔' },
+  { text: 'Show my goals', emoji: '📊' },
 ]
 
 // ── Quick actions ─────────────────────────────────────────────────────────────
@@ -108,6 +110,7 @@ export default function Chat() {
   const { phone, user } = useApp()
   const nav = useNavigate()
   const [messages, setMessages] = useState([])
+  const sending=useRef(false)
   const [fileNotice, setFileNotice] = useState('')
   const readingFile = useRef(false)
   const [input, setInput] = useState('')
@@ -173,19 +176,21 @@ export default function Chat() {
 
   const welcomeMsg = {
     role: 'assistant',
-    content: `${greet}, ${name.split(' ')[0]}! 👋\n\nI'm **Viya** — your AI second brain. I don't just chat, I **take real actions**:\n\n💸 _"spent 500 on food"_ → logs it\n✅ _"done with workout"_ → marks habit\n🔔 _"remind me at 9pm to study"_ → sets reminder\n🎯 _"create goal Goa trip 50k"_ → creates goal\n🧠 _"remember mom's birthday is Dec 5"_ → saved\n\nEverything syncs with your app instantly. What's on your mind?`,
+    content: `${greet}, ${name.split(' ')[0]}! 👋\n\nWhat are you saving for? Try **“Bike ₹60k in 6 months, salary ₹30k, expenses ₹22k”**. I’ll work out a daily target and show you what fits.\n\nReview your plan before saving. General AI chat can log actions. Keep PINs, bank details and passwords out of chat.`,
     time: new Date().toISOString(),
   }
 
   useEffect(() => {
     setMessages([welcomeMsg])
     if (!phone) return
+    let current=true
     api.getChatHistory(phone, 20).then(history => {
-      if (history?.length > 0) {
+      if (current && history?.length > 0) {
         const msgs = history.reverse().map(h => ({ role: h.role, content: h.content, time: h.created_at }))
-        setMessages(prev => [prev[0], ...msgs])
+        setMessages(prev => prev.length===1 ? [prev[0], ...msgs] : prev)
       }
     })
+    return ()=>{current=false}
   }, [phone])
 
   useEffect(() => {
@@ -229,7 +234,8 @@ export default function Chat() {
 
   const sendMsg = async (text) => {
     const msg = (text || input).trim()
-    if (!msg || loading || readingFile.current) return
+    if (!msg || loading || sending.current || readingFile.current) return
+    sending.current=true
     setFileNotice('')
     setInput('')
     setShowActions(false)
@@ -240,8 +246,14 @@ export default function Chat() {
     setLoading(true)
 
     try {
-      // Pass last 10 messages as history for context
-      const history = messages.slice(-10).map(m => ({ role: m.role, content: m.content }))
+      const coached=await coachReply(msg,phone,user)
+      if(coached){
+        setMessages(prev=>[...prev.slice(0,-1),{...userMsg,privatePlan:true},{
+          role:'assistant',content:coached.reply,draft:coached.draft,privatePlan:true,time:new Date().toISOString()}])
+        return
+      }
+      // Keep financial drafts out of follow-up model history.
+      const history = messages.filter(m=>!m.privatePlan).slice(-10).map(m => ({ role: m.role, content: m.content }))
       const { reply, actions_executed } = await api.chat(phone, msg, history)
       setMessages(prev => [...prev, {
         role: 'assistant',
@@ -256,9 +268,10 @@ export default function Chat() {
         time: new Date().toISOString(),
         actions: [],
       }])
+    } finally {
+      sending.current=false
+      setLoading(false)
     }
-    setLoading(false)
-    inputRef.current?.focus()
   }
 
   const handleKey = (e) => {
@@ -319,7 +332,7 @@ export default function Chat() {
   }
 
   const lastAI = [...messages].reverse().find(m => m.role === 'assistant')
-  const quickReplies = messages.length > 2 ? getQuickReplies(lastAI?.content || '') : []
+  const quickReplies = messages.length > 2 && !lastAI?.privatePlan ? getQuickReplies(lastAI?.content || '') : []
 
   return (
     <div className="chat-root">
@@ -338,7 +351,7 @@ export default function Chat() {
           <div className="chat-hdr-name">Viya AI</div>
           <div className="chat-hdr-sub">
             <span className="chat-hdr-live" />
-            Your 2nd brain · Always on
+            Money & habits
           </div>
         </div>
         <button className="chat-brief-pill" onClick={() => sendMsg('Give me my morning briefing')} title="Daily brief">
@@ -346,6 +359,9 @@ export default function Chat() {
         </button>
       </div>
 
+      <nav className="coach-shortcuts" aria-label="Money coach">
+        {['Plan a purchase','My goals','Daily reminder'].map(prompt=><button key={prompt} disabled={loading} onClick={()=>sendMsg(prompt)}>{prompt}</button>)}
+      </nav>
       {/* Messages area */}
       <div className="chat-msgs" ref={scrollAreaRef} onScroll={onScroll}>
 
@@ -391,6 +407,7 @@ export default function Chat() {
                   )}
                   <div dangerouslySetInnerHTML={{ __html: fmt(m.content) }} />
                 </div>
+                {m.draft&&<CoachCard draft={m.draft} phone={phone}/>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: m.role === 'assistant' ? 'flex-start' : 'flex-end', gap: 8 }}>
                   <div className={`chat-time ${m.role}`}>
                     {m.time ? timeAgo(m.time) : ''}

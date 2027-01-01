@@ -29,7 +29,7 @@ export default function NotificationSettings() {
     <button className="back-btn" onClick={()=>nav('/settings')} aria-label="Settings"><ArrowLeft size={20}/></button>
     <section className="card" style={{marginTop:18}}>
       <Bell/><h2>Daily check-in</h2>
-      <p style={{marginBlock:16}}>Take a minute to log spending or mark a no-spend day. Your balance stays off the lock screen.</p>
+      <p style={{marginBlock:16}}>Take a minute to check your goals, habits and daily spending. Your balance stays off the lock screen.</p>
       {android ? <>
         <label>Reminder time on this phone<input className="form-input" type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
         <p style={{marginBlock:14}}> {saved ? 'Scheduled around '+saved : 'Currently off'} · Android may delay alerts to save battery. Signing out turns this reminder off.</p>

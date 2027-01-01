@@ -22,7 +22,7 @@ export default function Privacy() {
     },
     {
       id: 'ai', icon: <Eye size={20}/>, title: 'AI & Chat Privacy',
-      content: "Chat can send your message, recent conversation, relevant records and uploaded documents to Groq to interpret your request. When enabled, OpenAI processes text for search embeddings. Use manual entry to skip chat.",
+      content: "Chat can send your message, recent conversation, relevant records and uploaded documents to Groq to interpret your request. When enabled, OpenAI processes text for search embeddings. The goal planner can send the current message to Groq to identify missing details. Confirmed goals, habits and entries are saved in your account. A calendar file contains a generic reminder. Imported events are managed in your calendar. Use manual entry to skip chat.",
     },
     {
       id: 'gmail', icon: <Mail size={20}/>, title: 'Gmail Access (Email Intelligence)',
@@ -79,7 +79,7 @@ export default function Privacy() {
         <p>We record which page led to registration, such as the calculator or a challenge invitation. We do not attach the inviting friend’s identity. Your latest pricing vote is linked to your account. We store the email you provide for Android testing with your consent. It is used only to arrange the Google Play test invitation. Remove it under Android testing or delete your account.</p>
         <p style={{marginBlock:14}}>Optional check-ins record a date. Android reminders are scheduled on this device. Optional health logs, purchases, bills, goals and chats remain linked to your account until removed. Sign out to clear the local session. For questions, visit <a href="/help">Help</a>.</p>
         <a href="/account-deletion">Delete your account and data</a>
-        <p>Last updated: December 2026</p>
+        <p>Last updated: January 2027</p>
       </div>
     </div>
   )

@@ -216,4 +216,15 @@ def main():
 
 
 if __name__ == "__main__":
+    from unittest.mock import patch
+    with patch.object(chat, "call_groq", return_value=('{"name":"Guitar","target":3000,"income":-4,"action":"SAVE"}',None)), patch.object(chat,"sb_post") as post:
+        assert chat.plan_fields("Guitar ₹3000 in 3 months")=={"name":"Guitar","target":3000}
+        post.assert_not_called()
+    with patch.object(chat, "call_groq", return_value=("unstructured",None)):
+        assert chat.plan_fields("I want to save")=={}
+    with patch.object(chat,"get_context",return_value=""), patch.object(chat,"call_groq",return_value=("Saved!\nACTION:LOG_EXPENSE:500:Food:Dinner",None)), patch.object(chat,"execute_actions") as writes, patch.object(chat._intent_gate,"not_an_action",return_value=False):
+        reply, actions=chat.process_message("9000000000","Considering dinner",review_money=True)
+        assert not actions and "Nothing was logged" in reply
+        writes.assert_not_called()
+    print("Read-only plan extraction and AI financial action guard passed")
     main()

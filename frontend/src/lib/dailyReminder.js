@@ -4,7 +4,7 @@ export const reminderId = 525301
 export function reminderSpec(time) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error('Choose a valid time.')
   const [hour, minute] = time.split(':').map(Number)
-  return {id:reminderId,title:'Viya · Daily check-in',body:'Log a purchase or mark a no-spend day.',
+  return {id:reminderId,title:'Viya · Daily check-in',body:'Check your goals and habits. Log spending or a no-spend day.',
     schedule:{on:{hour,minute},repeats:true},extra:{route:'daily-check'}}
 }
 

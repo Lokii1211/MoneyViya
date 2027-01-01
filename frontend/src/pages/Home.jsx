@@ -1,3 +1,4 @@
+import { encouragement } from '../lib/coach'
 import DailyCheck from '../components/DailyCheck'
 import { ledgerDate } from '../lib/account'
 import { homeSummary, goalPlan } from '../lib/rhythm'
@@ -100,8 +101,8 @@ export default function Home() {
   if (totalHabits > 0 && todayDone < totalHabits) briefItems.push({ icon: '\u{1F525}', text: `${totalHabits - todayDone} habit${totalHabits - todayDone > 1 ? 's' : ''} left today${maxStreak > 0 ? ` — keep your ${maxStreak}-day streak!` : ''}`, to: '/habits' })
   else if (maxStreak > 0) briefItems.push({ icon: '\u{1F525}', text: `${maxStreak}-day streak — don't break it!`, to: '/habits' })
   if (goals.length > 0) {
-    const g = goals.find(g => g.current_amount < g.target_amount)
-    if (g) briefItems.push({ icon: '\u{1F3AF}', text: `${g.name}: ₹${Number(g.current_amount)} of ₹${Number(g.target_amount)}`, to: '/goals' })
+    const g = goals.find(g => Number(g.current_amount) < Number(g.target_amount))
+    if (g) briefItems.push({ icon: '\u{1F3AF}', text: `${g.name} · ${encouragement(g)}`, to: '/goals' })
   }
   const emptyBrief = briefItems.length === 0
   if (emptyBrief) {

@@ -81,8 +81,9 @@ export const api = {
   deleteTransaction: id => remove('transactions', 'id=eq.' + id),
 
   async getGoals(phone) { return query('goals', `?${phoneFilter(phone)}&status=eq.active&select=*&order=created_at.desc`) },
-  async addGoal(phone, name, icon, target, deadline) {
-    return insert('goals', { phone, name, icon: icon || '🎯', target_amount: target, deadline: deadline || null, current_amount: 0, status: 'active', priority: 'medium' })
+  async addGoal(phone, name, icon, target, deadline, saved = 0) {
+    if (!validAmount(target) || (saved !== 0 && !validAmount(saved)) || Number(saved) >= Number(target)) return null
+    return insert('goals', { phone, name, icon: icon || '🎯', target_amount: target, deadline: deadline || null, current_amount: saved, status: 'active', priority: 'medium' })
   },
   async updateGoal(id, data) { return update('goals', `id=eq.${id}`, data) },
   async deleteGoal(id) { return remove('goals', `id=eq.${id}`) },
@@ -159,7 +160,7 @@ export const api = {
       const r = await viyaFetch('/api/chat', {
         method: 'POST',
         headers: sessionHeaders(),
-        body: JSON.stringify({ phone, message, history: history.slice(-8) }),
+        body: JSON.stringify({ phone, message, reviewMoney:true, history: history.slice(-8) }),
         signal: controller.signal,
       })
       clearTimeout(timeout)

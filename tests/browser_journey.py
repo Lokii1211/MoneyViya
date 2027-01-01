@@ -10,6 +10,8 @@ goal = dict(id=1, name='Trip',icon='🎯',target_amount=100,current_amount=99.90
 errors = []
 seen = []
 purchases = []
+coach_goals = []
+model_requests = []
 
 
 def fixture(route):
@@ -18,6 +20,9 @@ def fixture(route):
         return route.abort()
     if not req.url.startswith(ROOT + '/api/'):
         return route.continue_()
+    if req.url == ROOT+'/api/chat?action=coach':
+        model_requests.append(req.post_data_json)
+        return route.fulfill(json={'fields':{'name':'Guitar','target':90000,'kind':'entry'}})
     if req.url == ROOT+'/api/chat':
         errors.append('Unexpected chat submission')
     data = req.post_data_json or {}
@@ -44,11 +49,22 @@ def fixture(route):
             routine['noSpend']=[routine['today']] if data['task']=='no_spend' else []
         out['state']=routine
     if action=='data' and data.get('table')=='goals':
+        if data.get('op')=='POST':
+            assert data['data']['name']=='Bike'
+            assert data['data']['target_amount']==60000 and data['data']['current_amount']==0
+            assert data['data']['deadline']
+            coach_goals.append(dict(**data['data'],id=2))
+            return route.fulfill(json={'ok':True,'rows':coach_goals})
+        if data.get('op')=='PATCH' and 'id=eq.2' in data['params']:
+            assert 'current_amount=eq.0' in data['params'] and 'status=eq.active' in data['params']
+            assert data['data']['current_amount']==1500
+            coach_goals[0].update(data['data'])
+            return route.fulfill(json={'ok':True,'rows':coach_goals})
         if data.get('op')=='PATCH':
             assert 'current_amount=eq.99.9' in data['params']
             assert data['data']==dict(current_amount=100,status='achieved')
             goal.update(data['data'])
-        out['rows']=[goal]
+        out['rows']=[goal]+coach_goals
     route.fulfill(json=out)
 
 
@@ -204,6 +220,48 @@ with sync_playwright() as pw:
         expect(page.locator('input.big-input')).to_have_count(0)
         assert len(purchases)==1 and purchases[0]['amount']==42.35
         print('New icon, quick start and first expense passed')
+        page.goto(ROOT+'/chat')
+        def ask(text):
+            draft.fill(text)
+            page.get_by_role('button',name='Send',exact=True).click()
+        ask('Bike ₹60,000 vaanganum in 6 months, salary 30k, expenses 22k')
+        plan=page.get_by_role('region',name='Viya coach').last
+        expect(plan).to_contain_text('₹2,000 short')
+        expect(plan).to_contain_text('₹32,000/month')
+        assert not coach_goals and len(purchases)==1
+        plan.get_by_role('button',name='Use 8 months').click()
+        expect(plan).to_contain_text('₹7,500/month')
+        plan.get_by_role('button',name='Save goal').click()
+        expect(plan).to_contain_text('Goal saved')
+        assert len(coach_goals)==1 and len(purchases)==1
+        ask('Bike ₹60000 in 6 months')
+        plan.get_by_role('button',name='Save goal').click()
+        expect(plan).to_contain_text('already exists')
+        assert len(coach_goals)==1
+        ask('Saved 1500 for Bike')
+        expect(plan).to_contain_text('₹60,000 left')
+        plan.get_by_role('button',name='Record savings').click()
+        expect(plan).to_contain_text('₹58,500 left')
+        assert len(purchases)==1 and coach_goals[0]['current_amount']==1500
+        ask('Received 30000 salary')
+        expect(plan).to_contain_text('Log income')
+        assert len(purchases)==1
+        plan.get_by_role('button',name='Log income').click()
+        expect(plan).to_contain_text('Income logged')
+        assert len(purchases)==2 and purchases[-1]['type']=='income'
+        ask('Remind me daily at 9pm')
+        expect(plan.get_by_label('Daily check-in time')).to_have_value('21:00')
+        with page.expect_download() as event:
+            plan.get_by_role('button',name='Download calendar reminder').click()
+        assert event.value.suggested_filename=='Viya-daily.ics'
+        assert 'RRULE:FREQ=DAILY' in event.value.path().read_text()
+        ask('Guitar vaanganum in 4 months')
+        expect(plan.get_by_label('Goal name')).to_have_value('Guitar')
+        expect(plan.get_by_label('Total price ₹')).to_have_value('')
+        assert model_requests==[{'message':'Guitar vaanganum in 4 months'}]
+        assert len(purchases)==2
+        screen('coach')
+        print('Coach plan, duplicate, contribution, income, daily reminder and grounded AI passed')
         store_previews(browser, ctx.storage_state())
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')
