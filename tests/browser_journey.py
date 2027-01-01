@@ -12,6 +12,7 @@ seen = []
 purchases = []
 plans=[]
 bill_fault=[]
+stale=[]
 coach_goals = []
 connections=[]
 model_requests = []
@@ -23,6 +24,9 @@ def fixture(route):
         return route.abort()
     if not req.url.startswith(ROOT + '/api/'):
         return route.continue_()
+    if req.url == ROOT+'/api/chat?action=ocr_bill':
+        assert req.post_data_json.get("image", "").startswith("/9j/")
+        return route.fulfill(json=dict(amount="85.95", merchant="Sample Cafe",category="Food",type="expense"))
     if req.url == ROOT+'/api/chat?action=coach':
         model_requests.append(req.post_data_json)
         return route.fulfill(json={'fields':{'name':'Guitar','target':90000,'kind':'entry'}})
@@ -48,6 +52,8 @@ def fixture(route):
             plans.append(dict(**data['data'],id='renew-1'))
         if data['op']=='PATCH':
             assert 'due_date=eq.2027-01-04' in data['params']
+            if stale:
+                return route.fulfill(json=dict(ok=True,rows=[]))
             plans[0].update(data['data'])
         out['rows']=plans
     if action=='data' and data.get('table')=='transactions':
@@ -385,6 +391,12 @@ with sync_playwright() as pw:
             page.goto(ROOT+path)
             expect(page.locator('main')).to_contain_text(marker)
             screen('locale-'+(path[1:] or 'today'))
+        page.locator('.chat-bar-input').fill('என் சந்தாக்கள்')
+        page.locator('.chat-bar-send.send').click()
+        expect(page.locator('.chat-row.assistant').last).to_contain_text('சந்தாக்கள் இன்னும் இல்லை')
+        page.locator('.chat-row.assistant').last.get_by_role('button',name=re.compile('சந்தாக்கள்')).click()
+        expect(page.locator('.dg-panel')).to_contain_text('பதிவு செய்த சந்தாக்கள்')
+        screen('renewals-ta')
         page.goto(ROOT+'/profile')
         lang.click()
         page.locator('input[value="en"]').check()
@@ -395,6 +407,15 @@ with sync_playwright() as pw:
         page.clock.set_fixed_time('2026-12-30T12:00:00Z')
         page.set_viewport_size(dict(width=320,height=780))
         page.goto(ROOT+'/expenses')
+        page.locator('input[type=file]').set_input_files(dict(name='example.png',mimeType='image/png',
+                                                               buffer=Path('screenshots/dashboard.png').read_bytes()))
+        expect(page.locator('input.big-input')).to_have_value('85.95')
+        expect(page.get_by_placeholder('What was this for?')).to_have_value('Sample Cafe')
+        page.locator('input.big-input').fill('81.20')
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.get_by_role('button',name='Cancel',exact=True).click()
+        expect(page.locator('input.big-input')).to_have_count(0)
+        assert len(purchases)==2
         page.get_by_role('button',name='SMS',exact=True).click()
         page.get_by_placeholder('INR 450 debited to SWIGGY').fill('INR 42.35 debited to SWIGGY')
         page.get_by_role('button',name='Review SMS').click()
@@ -425,6 +446,12 @@ with sync_playwright() as pw:
         expect(page.locator('.dg-pair')).to_contain_text('₹433.33')
         expect(page.locator('.dg-hero')).to_contain_text('₹100')
         assert len(plans)==1
+        stale.append(True)
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.get_by_role('button',name='Mark cycle paid').click()
+        expect(page.locator('.rn-error')).to_be_visible()
+        assert plans[0]['due_date']=='2027-01-04'
+        stale.clear()
         page.once('dialog',lambda dialog:dialog.accept())
         page.get_by_role('button',name='Mark cycle paid').click()
         expect(page.locator('.rn-item')).to_contain_text('2027-01-11')
@@ -438,7 +465,7 @@ with sync_playwright() as pw:
         bill_fault.clear()
         page.get_by_role('button',name='Retry').click()
         expect(page.get_by_text('Stream One',exact=True)).to_be_visible()
-        print('Duplicate cancellation, override, SMS draft, renewal review, guarded payment, chat and bill retry passed')
+        print('Tamil and English renewals, stale write, simulated receipt, SMS, duplicate review, payment and bill retry passed')
         store_previews(browser, ctx.storage_state())
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')
