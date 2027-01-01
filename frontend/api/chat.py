@@ -1,5 +1,5 @@
 """
-Viya AI Action Agent — Groq LLaMA 3.3 70B
+Viya AI Action Agent — Groq
 ==========================================
 Real AI second brain that EXECUTES REAL ACTIONS in Supabase:
   "spent 500 on food"  → inserts transaction
@@ -31,11 +31,6 @@ from _session import authenticated_phone
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 SUPABASE_URL = os.getenv("VIYA_DB_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.getenv("VIYA_PUBLISHABLE_KEY", "").strip() if os.getenv("VIYA_SERVER_TOKEN") else ""
-
-# TEMP diagnostic only — see call_groq's 429 handler. Not persisted, not
-# shown to users; just a same-process scratch spot so a diagnostic curl
-# can read back the real Groq rate-limit detail. Remove once diagnosed.
-_LAST_429_DIAG = {"info": None}
 
 def india_now():
     return datetime.utcnow() + timedelta(hours=5, minutes=30)
@@ -805,14 +800,11 @@ def execute_actions(action_lines, phone):
 
 # ── Groq call ─────────────────────────────────────────────────────────────────
 
-GROQ_TEXT_MODELS = [
-    os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-    "llama-3.1-70b-versatile",
-    "llama-3.1-8b-instant",
-    "llama3-70b-8192",
-    "llama3-8b-8192",
-    "mixtral-8x7b-32768",
-]
+GROQ_TEXT_MODELS = list(dict.fromkeys(filter(None, [
+    os.getenv("GROQ_MODEL", "").strip(),
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-120b",
+])))
 
 GROQ_VISION_MODELS = [
     "meta-llama/llama-4-scout-17b-16e-instruct",
@@ -831,7 +823,9 @@ def call_groq(messages, *, parsing=False):
             "model": model_name,
             "messages": messages,
             "temperature": 0 if parsing else 0.8,
-            "max_tokens": 150 if parsing else 600,
+            "max_completion_tokens": 640 if parsing else 1152,
+            **({"reasoning_effort": "low", "include_reasoning": False} if model_name.startswith("openai/gpt-oss-") else {}),
+            **({"response_format": {"type": "json_object"}} if parsing else {}),
         }).encode()
         req = urllib.request.Request(
             "https://api.groq.com/openai/v1/chat/completions",
@@ -849,14 +843,13 @@ def call_groq(messages, *, parsing=False):
                 return data["choices"][0]["message"]["content"], None
         except urllib.error.HTTPError as e:
             body = e.read().decode()[:500]
-            if e.code == 404 and "model_not_found" in body:
+            print(f"[Viya model] HTTP {e.code}")
+            if e.code in (400, 404) and ("model_not_found" in body or "model_decommissioned" in body or "deprecated" in body):
                 last_error = f"Model {model_name} not available, trying next..."
                 continue
             if e.code == 429:
                 retry_after = e.headers.get("retry-after", "?")
-                limit_hdrs = {k: v for k, v in e.headers.items() if "ratelimit" in k.lower()}
                 print(f"[GROQ 429] retry-after={retry_after}")
-                _LAST_429_DIAG["info"] = f"retry_after={retry_after} {limit_hdrs} {body[:300]}"
                 return None, "I'm getting a lot of messages right now — give me a few seconds and try again!"
             return None, f"Groq error {e.code}: {body}"
         except urllib.error.URLError as e:
@@ -1178,7 +1171,6 @@ class handler(BaseHTTPRequestHandler):
             history = body.get("history", [])
             if not message:
                 self._respond(400, {"error": "No message"}); return
-            _LAST_429_DIAG["info"] = None
             reply, executed = process_message(phone, message, history, review_money=body.get("reviewMoney") is True)
             resp = {"reply": reply, "actions_executed": executed, "success": True}
             self._respond(200, resp)
