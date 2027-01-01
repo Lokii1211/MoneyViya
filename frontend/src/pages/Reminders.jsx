@@ -1,3 +1,7 @@
+import {android} from '../lib/platform'
+import {formatINR} from '../lib/utils'
+import {billWindow} from '../lib/digest'
+import {reminderCalendar,downloadCalendar} from '../lib/checkin'
 import {tr} from '../lib/i18n'
 import {dueOn,nextReminder} from '../lib/checkin'
 import {homeSummary} from '../lib/rhythm'
@@ -48,6 +52,7 @@ function ordinal(n) {
 }
 
 function scheduleText(r) {
+  r={...r,time:String(r.time||'').slice(0,5)}
   if (r.freq === 'daily')   return `Every day at ${r.time}`
   if (r.freq === 'weekly')  return `Every ${r.weekday || 'week'} at ${r.time}`
   if (r.freq === 'monthly') return `${ordinal(r.month_date || 1)} of every month at ${r.time}`
@@ -112,8 +117,8 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
       id: 'over-budget',
       icon: <AlertTriangle size={17} />,
       color: '#ff5050',
-      title: `Over budget by ₹${Math.round(todaySpent - dailyBudget)}`,
-      desc: `You've spent ₹${Math.round(todaySpent)} of your ₹${Math.round(dailyBudget)} daily budget today.`,
+      title: `Over budget by ${formatINR((Math.round(todaySpent*100)-Math.round(dailyBudget*100))/100)}`,
+      desc: `You've spent ${formatINR(todaySpent)} of your ${formatINR(dailyBudget)} daily budget today.`,
       cta: 'Review expenses', to: '/expenses',
     })
   }
@@ -138,11 +143,8 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
   }
 
   /* Bills due within 2 days or overdue */
-  const now = Date.now()
-  const dueSoon = (bills || []).filter(b => b.status !== 'paid' && b.due_date &&
-    (new Date(b.due_date) - now) / 86400000 <= 2)
+  const {upcoming:dueSoon,late:overdue}=billWindow(bills||[],userData.routine.today)
   if (dueSoon.length) {
-    const overdue = dueSoon.filter(b => new Date(b.due_date) < now)
     alerts.push({
       id: 'bills-due',
       icon: <CreditCard size={17} />,
@@ -150,8 +152,8 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
       title: overdue.length
         ? `${overdue.length} bill${overdue.length > 1 ? 's' : ''} overdue`
         : `${dueSoon.length} bill${dueSoon.length > 1 ? 's' : ''} due soon`,
-      desc: dueSoon.map(b => b.name).slice(0, 3).join(', '),
-      cta: 'Pay now', to: '/bills',
+      desc: (overdue.length?overdue:dueSoon).map(b => b.name).slice(0, 3).join(', '),
+      cta: 'Review bills', to: '/bills',
     })
   }
 
@@ -160,13 +162,13 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
 
 /* ─── Toggle ─────────────────────────────────────────────────── */
 
-function Toggle({ on, onToggle }) {
+function Toggle({ on, onToggle, label }) {
   return (
     <button
       onClick={onToggle}
       className="rm-toggle"
       data-on={on ? 'true' : 'false'}
-      aria-checked={on}
+      aria-label={label} aria-checked={on}
       role="switch"
     >
       <span className="rm-toggle-thumb" />
@@ -186,6 +188,9 @@ export default function Reminders() {
   const [showAdd, setShowAdd]     = useState(false)
   const [form, setForm]           = useState(EMPTY_FORM)
   const [saving, setSaving]       = useState(false)
+  const [failed,setFailed]=useState(false)
+  const [confirmId,setConfirmId]=useState(null)
+  const [clock,setClock]=useState(()=>new Date())
   const [smartAlerts, setSmartAlerts] = useState([])
   const [notifPerm, setNotifPerm] = useState(
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
@@ -199,7 +204,8 @@ export default function Reminders() {
 
   /* Foreground reminder alerts only. */
   useEffect(() => {
-    const id = setInterval(() => {
+    function tick(){
+      setClock(new Date())
       if (typeof Notification==='undefined' || !reminders.length || Notification.permission !== 'granted') return
       const now = new Date()
       const todayStr = todayKey(now)
@@ -216,15 +222,21 @@ export default function Reminders() {
           firedTodayRef.current[r.id] = todayStr
         }
       })
-    }, 30000)
-    return () => clearInterval(id)
+    }
+    tick()
+    const id=setInterval(tick,30000)
+    window.addEventListener('focus',tick)
+    return ()=>{clearInterval(id);window.removeEventListener('focus',tick)}
   }, [reminders])
 
   const load = async () => {
     setLoading(true)
-    const data = await api.getUserReminders(phone)
-    setReminders(data || [])
-    setLoading(false)
+    try{
+      const data=await api.getUserReminders(phone)
+      setReminders(data)
+      setFailed(false)
+    }catch{setFailed(true)}
+    finally{setLoading(false)}
   }
 
   const loadSmartAlerts = async () => {
@@ -285,24 +297,33 @@ export default function Reminders() {
     }finally{setSaving(false);lock.current=false}
   }
 
+  function download(r){
+    try{
+      downloadCalendar(reminderCalendar(r),'Viya-reminder.ics')
+      toast.show('Open the file in Calendar and save it.','success')
+    }catch{toast.show('Check the next reminder time and try again.','error')}
+  }
   const removeReminder = async (id) => {
+    if(id!==confirmId){setConfirmId(id);return}
+    setConfirmId(null)
     delete firedTodayRef.current[id]
     if(!await api.deleteUserReminder(id))return toast.show('Could not delete reminder.','error')
     load()
   }
 
   const toggleReminder = async (id, current) => {
-    delete firedTodayRef.current[id]
     if(!await api.updateUserReminder(id,{enabled:!current}))return toast.show('Could not update reminder.','error')
     load()
   }
 
-  const active=reminders.filter(r=>r.enabled&&(r.freq!=='once'||new Date(r.fire_date+'T'+r.time)>=new Date()))
+  const next=new Map(reminders.map(r=>[r.id,nextReminder(r,clock)]))
+  const sorted=[...reminders].sort((a,b)=>(next.get(a.id)?.getTime()??Infinity)-(next.get(b.id)?.getTime()??Infinity))
+  const active=sorted.filter(r=>next.get(r.id))
   const activeCount=active.length
   const todayISO = todayKey()
 
   return (
-    <div className="page page-padded">
+    <div className="page page-padded reminders-view">
 
       {/* ── Add Reminder Modal ── */}
       <AnimatePresence>
@@ -520,10 +541,11 @@ export default function Reminders() {
           </div>
         </div>
         <p className="rm-stats-sub">
-          Browser alerts need permission and this page open.
+          {android?'Times use this phone’s clock. Set a separate daily alert in notification settings.':'Times use your device clock. Browser alerts require permission and this page open. Import a calendar file for alerts outside Viya. Delete imported events separately in Calendar.'}
         </p>
       </motion.div>
 
+      {android&&<button className="btn-secondary" onClick={()=>nav('/notification-settings')}>Daily phone alert</button>}
       {/* ── Smart Alerts — auto-detected, not manually scheduled ── */}
       {smartAlerts.length > 0 && (
         <div className="rm-smart-section">
@@ -585,7 +607,7 @@ export default function Reminders() {
       )}
 
       {/* ── Reminder List ── */}
-      {loading ? (
+      {failed ? <button className="btn-secondary" onClick={load}>Couldn’t load reminders · Retry</button> : loading ? (
         <div>
           {[0, 1, 2].map(i => (
             <div key={i} className="skeleton" style={{ height: 76, borderRadius: 16, marginBottom: 10 }} />
@@ -606,7 +628,7 @@ export default function Reminders() {
       ) : (
         <div className="rm-list">
           <AnimatePresence>
-            {reminders.map((r, i) => (
+            {sorted.map((r, i) => (
               <motion.div
                 key={r.id}
                 initial={{ opacity: 0, y: 12 }}
@@ -628,6 +650,7 @@ export default function Reminders() {
                         {scheduleText(r)}
                       </span>
                     </div>
+                    {!android&&next.get(r.id)&&<button className="rm-export" onClick={()=>download(r)}><Calendar size={14}/> Save to calendar</button>}
                     {r.enabled && (
                       <div className="rm-item-next">
                         <Clock size={9} /> Next: {nextFire(r)}
@@ -636,10 +659,11 @@ export default function Reminders() {
                   </div>
                 </div>
                 <div className="rm-item-actions">
-                  <Toggle on={!!r.enabled} onToggle={() => toggleReminder(r.id, r.enabled)} />
-                  <button className="rm-delete-btn" onClick={() => removeReminder(r.id)}>
+                  <Toggle label={r.title} on={!!r.enabled} onToggle={() => toggleReminder(r.id, r.enabled)} />
+                  {confirmId===r.id?<><button className="rm-export" onClick={()=>removeReminder(r.id)}>Delete</button>
+                    <button className="rm-export" onClick={()=>setConfirmId(null)}>Keep</button></>:<button aria-label={'Delete '+r.title} className="rm-delete-btn" onClick={() => removeReminder(r.id)}>
                     <Trash2 size={14} />
-                  </button>
+                  </button>}
                 </div>
               </motion.div>
             ))}

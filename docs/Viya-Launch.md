@@ -94,7 +94,14 @@ The entry point is [the voluntary tester list](https://heyviya.vercel.app/androi
 
 Recruit 20 volunteers as a buffer. Ask which step was unclear after day one and whether they came back on day seven. Use voluntary feedback only. Test whether people remember small purchases better with the opt-in reminder. Look for repeat usage before promoting Plus. A useful outcome is three recorded days in the first week. Survey the price after the second week. Count agreement separately from real purchases.
 
-## Money coach • 5.7.1
+## Daily and weekly review • 5.8.0
+
+- Daily Brief uses the same India-time ledger totals as Home. Tomorrow displays planned bills, goal pace and reminders, assuming no more goal deposits today. The limit is a spending cap, separate from income and contributions.
+- Weekly Report starts Monday IST and compares equivalent elapsed weekdays. A blank day does not confirm zero spending. Review uses the ledger without generating model actions. The monthly report requires reviewing amounts before sharing.
+- Try “this month category breakdown”, “today food expense” and “daily brief”. Category answers use ledger tags. Habit dots count real daily check-ins for current habits. The browser reminder file uses local time, omits personal details and must be imported and removed in Calendar separately. Android retains its opt-in daily reminder.
+- Test 320 px, a year boundary, missing network, a bill due today and a 31st recurrence in February.
+
+## Money coach
 
 - Today, yesterday, Monday-based weeks and calendar months use the account's IST ledger. Tomorrow shows a spending limit, goal pace and scheduled reminders. It assumes no further savings today.
 - Test the composer at 320 and 390 px. Speech uses the selected Indian language when supported. Review before sending. Documents are read-only and excluded from chat history. Bill scans still need confirmation in Expenses.
@@ -121,7 +128,7 @@ Morning — check today’s remaining budget and pick one habit. During the day 
 Use the existing Viya listing for `com.heyviya.app`. Retire any artifacts built for a different package. Resolve the removal in Play Console and check the upload certificate before sending the next closed test for review. Never open a replacement listing to bypass enforcement.
 
 
-1. Download the Viya-Android artifact for the intended GitHub commit. Verify its digest and SHA256SUMS. The debug APK is for isolated QA only. It uses production APIs. The unsigned bundle requires the existing upload key. Keep credentials outside git and verify the certificate against Play Console. Check package com.heyviya.app and version code 50701 against prior releases.
+1. Download the Viya-Android artifact for the intended GitHub commit. Verify its digest and SHA256SUMS. The debug APK is for isolated QA only. It uses production APIs. The unsigned bundle requires the existing upload key. Keep credentials outside git and verify the certificate against Play Console. Check package com.heyviya.app and version code 50800 against prior releases.
 2. Follow the [listing checklist](../PLAY_STORE_LISTING.md) and [web deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111). Run a small internal test first. Test Android back navigation, small screens, TalkBack, permissions, reminder timing after restart, sign-out cancellation and India midnight rollover.
 3. For personal accounts created after 13 November 2023, [Google’s closed test rules](https://support.google.com/googleplay/android-developer/answer/14151465) require at least 12 testers continuously opted in for 14 days before applying for production access. Confirm account-specific eligibility in Console. Record feedback, changes and testing evidence.
 4. Confirm [payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) before adding a digital subscription. Test purchase, restore, cancellation, grace period, revocation and refunds. Compare net revenue with provider and support costs.

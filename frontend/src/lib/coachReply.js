@@ -1,4 +1,5 @@
-import {reportIntent,periodReport} from './periods'
+import {dayPlan} from './digest'
+import {categoryIntent,reportIntent,periodReport} from './periods'
 import {getLang} from './i18n'
 import {splitGoals} from './goalBasket'
 import { api } from './supabase'
@@ -21,6 +22,20 @@ async function extract(text,draft){
 }
 
 export async function coachReply(text,phone,user){
+  if(/^(give me my morning briefing|daily brief|morning brief|today's plan|innaiku plan|இன்றைய திட்டம்)[.!? ]*$/i.test(text)){
+    const d=dayPlan(await api.home())
+    const ta=getLang()==='ta'
+    const lines=['**'+(ta?'இன்றைய திட்டம்':'Today’s plan')+' · '+d.date+' IST**',
+      (ta?'இன்றைய செலவு ':'Spent today ')+formatINR(d.spent)]
+    if(d.left!==null)lines.push((d.left<0?(ta?'வரம்பை மீறியது ':'Over budget '):(ta?'மீதம் ':'Budget left '))+formatINR(Math.abs(d.left)))
+    if(d.target)lines.push((ta?'இலக்குகளுக்கு தினமும் ':'Daily pace for dated goals ')+formatINR(d.target))
+    if(d.total)lines.push((ta?'பழக்கங்கள் ':'Habits ')+d.done+'/'+d.total)
+    for(const b of d.bills)lines.push((b.due_date<d.date?(ta?'தவணை கடந்தது ':'Overdue '):(ta?'இன்று செலுத்த ':'Due today '))+b.name+' · '+formatINR(b.amount))
+    for(const r of d.reminders)lines.push(String(r.time||'').slice(0,5)+' · '+r.title)
+    return {reply:lines.join('\n')}
+  }
+  const filter=categoryIntent(text)
+  if(filter)return {reply:await periodReport(api,phone,filter.period,getLang(),filter)}
   const period=reportIntent(text)
   if(period)return {reply:await periodReport(api,phone,period,getLang())}
   const basket=splitGoals(text)

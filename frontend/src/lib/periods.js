@@ -1,10 +1,7 @@
 import {ledgerDate,validAmount} from './account'
-import {goalPlan} from './rhythm'
-import {dueOn} from './checkin'
+import {dayPlan,mondayOf,shift,ledgerSlice,dateRange} from './digest'
 import {formatINR as money} from './utils'
 import {tr} from './i18n'
-
-const shift=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)
 
 export function reportIntent(text){
   const q=text.trim().toLowerCase()
@@ -24,22 +21,38 @@ export function reportIntent(text){
   }
 }
 
-export async function periodReport(api,phone,period,lang){
+// Extract only the categories shown in Money. Named merchants and arbitrary
+// subcategories should not receive an unrelated total for the whole period.
+export function categoryIntent(text){
+  const q=text.toLowerCase().trim()
+  if(/[₹\d]/.test(q)||/\b(create|change|plan|add|set|log|record|remind|budget|limit|goal|buy|compare|vs|paid|income|target|reduce|save)\b/.test(q))return
+  const matches=q.match(/\b(food|transport|shopping|bills|health|entertainment|education|groceries|other|categories|category|breakdown)\b/g)
+  if(!matches?.length)return
+  const category=matches.filter(k=>!['category','categories','breakdown'].includes(k))
+  if(category.length>1||(!category.length&&!/category|categories|breakdown/.test(q)))return
+  const scope=matches.reduce((s,k)=>s.replace(k,' '),q).replace(/\b(for|on|by)\b/g,' ')
+  if(!/\b(spent|spend|spending|expenses?|selavu|evlo|evalo|total|breakdown|category|categories)\b|செலவு/.test(q))return
+  const period=reportIntent(scope+' expenses')
+  if(period&&period!=='Tomorrow')return {period,category:category[0]}
+}
+
+export async function periodReport(api,phone,period,lang,filter){
   const h=await api.home()
   const today=h?.routine?.today
   if(!today||!Array.isArray(h.daily))throw Error('Missing ledger')
-  const monday=shift(today,-((new Date(today).getUTCDay()+6)%7))
+  const monday=mondayOf(today)
   const first=today.slice(0,8)+'01'
   const budget=validAmount(h.daily_budget)?Math.round(h.daily_budget*100):0
   const ta=lang==='ta'
   if(period==='Tomorrow'){
-    const day=shift(today,1)
+    const {date:day,goals,target,bills,reminders}=dayPlan(h,1)
     const lines=['**'+tr(period,lang)+' · '+day+' IST**', budget?(ta?'செலவு வரம்பு ':'Spending limit ')+money(budget/100):(ta?'தினசரி வரம்பு இல்லை':'No daily budget set')]
-    const goals=(h.goals||[]).filter(g=>!g.status||g.status==='active').map(g=>[g,goalPlan(g,day)]).filter(([,p])=>p.remaining>0)
     if(goals.length)lines.push(ta?'இன்று மேலும் சேமிக்காவிட்டால், நாளை முதல் தினமும்':'Daily from tomorrow if savings stay unchanged today')
-    for(const [g,p] of goals)lines.push(g.name+' · '+(p.perDay?money(p.perDay):(ta?'தேதியைச் சரிபார்க்கவும்':'Review deadline')))
+    for(const g of goals)lines.push(g.name+' · '+(g.perDay?money(g.perDay):(ta?'தேதியைச் சரிபார்க்கவும்':'Review deadline')))
     if(!goals.length)lines.push(ta?'சேமிப்பு இலக்கு இல்லை':'No active savings target.')
-    const due=(h.reminders||[]).filter(r=>dueOn(r,day)).map(r=>String(r.time||'').slice(0,5)+' '+r.title).sort()
+    if(target&&goals.length>1)lines.push((ta?'தேதியுள்ள இலக்குகளுக்கு மொத்தம் ':'Combined daily target for dated goals ')+money(target))
+    if(bills.length)lines.push((ta?'நாளை செலுத்த வேண்டியவை ':'Bills due tomorrow ')+bills.map(b=>b.name+' '+money(b.amount)).join(', '))
+    const due=reminders.map(r=>String(r.time||'').slice(0,5)+' '+r.title).sort()
     lines.push((ta?'நினைவூட்டல்கள் ':'Reminders ')+due.length,...due)
     return lines.join('\n')
   }
@@ -49,6 +62,15 @@ export async function periodReport(api,phone,period,lang){
     'Last 7 days':[shift(today,-6),today],'This month':[first,today],
     'Last month':[shift(first,-1).slice(0,8)+'01',shift(first,-1)]
   }[period]
+  if(filter){
+    const data=ledgerSlice(await dateRange(api,phone,start,end),start,end)
+    const items=data.categories.filter(c=>!filter.category||c.name.toLowerCase()===filter.category)
+    const lines=['**'+tr(period,lang)+' · '+start+(start===end?'':' – '+end)+' IST**']
+    if(!items.length)lines.push((ta?'செலவு பதிவுகள் இல்லை':'No spending logged')+(filter.category?' · '+filter.category:''))
+    else for(const item of items)lines.push(item.name+' · '+money(item.amount))
+    if(!filter.category&&items.length)lines.push(tr('Spent',lang)+' '+money(data.spent))
+    return lines.join('\n')
+  }
   let rows=h.daily
   if(start<first && start<shift(today,-6)){
     const older=await api.monthTransactions(phone,new Date(start+'T06:00:00Z'))

@@ -62,7 +62,10 @@ export const api = {
     return query('transactions', phoneFilter(phone) + '&order=created_at.desc&limit=' + limit)
   },
   async monthTransactions(phone, now = new Date()) {
-    const [start, end] = monthWindow(now)
+    return api.transactionRange(phone,...monthWindow(now))
+  },
+  async transactionRange(phone,start,end){
+    if(!cleanPhone(phone)||!(Date.parse(start)<Date.parse(end)))throw Error('Invalid ledger period')
     const result = []
     for (let offset = 0; offset <= 100000; offset += 200) {
       const batch = await rows('transactions','GET', phoneFilter(phone) +
@@ -112,6 +115,15 @@ export const api = {
     return remove('habits', `id=eq.${id}`)
   },
 
+  async habitWindow(phone,start,end){
+    const filter=phoneFilter(phone)
+    const [habits,checkins]=await Promise.all([
+      rows('habits','GET',filter+'&order=created_at.asc'),
+      rows('habit_checkins','GET',filter+'&checked_date=gte.'+start+'&checked_date=lte.'+end+'&order=checked_date.asc,id.asc&limit=1000')
+    ])
+    if(checkins.length===1000)throw Error('Check-in limit reached')
+    return {habits,checkins}
+  },
   async getCheckins(phone, date) {
     const d = date || ledgerDate(new Date())
     return query('habit_checkins', `?${phoneFilter(phone)}&checked_date=eq.${d}&select=*`)
@@ -169,7 +181,7 @@ export const api = {
   },
 
   async getReminders(phone) { return query('reminders', `?${phoneFilter(phone)}&select=*&order=created_at.desc&limit=20`) },
-  async getUserReminders(phone) { return query('user_reminders', `?phone=eq.${phone}&select=*&order=time.asc`) },
+  async getUserReminders(phone) { return rows('user_reminders','GET', `?phone=eq.${phone}&select=*&order=time.asc`) },
   async createUserReminder(data) { return insert('user_reminders', data) },
   async updateUserReminder(id, data) { return update('user_reminders', `id=eq.${id}`, data) },
   async deleteUserReminder(id) { return remove('user_reminders', `id=eq.${id}`) },

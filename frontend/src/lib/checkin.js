@@ -50,3 +50,36 @@ export function budgetUsage(spent,budget){
   return {pct,over:limit>0&&used>limit,remaining:limit>0?(limit-used)/100:null,
     width:Math.min(100,pct??0)}
 }
+
+// Local calendar times follow the device, matching the Reminders form.
+// BYSETPOS picks the last valid day up to the requested day (31 -> Feb 28/29).
+export function reminderCalendar(r,now=new Date()){
+  const when=nextReminder(r,now)
+  if(!when||!r.id||!/^[A-Za-z0-9_-]{1,50}$/.test(String(r.id)))throw Error('No next alert')
+  const pad=n=>String(n).padStart(2,'0')
+  const start=when.getFullYear()+pad(when.getMonth()+1)+pad(when.getDate())+'T'+pad(when.getHours())+pad(when.getMinutes())+'00'
+  const rule=[]
+  if(r.freq==='daily')rule.push('RRULE:FREQ=DAILY')
+  if(r.freq==='weekly')rule.push('RRULE:FREQ=WEEKLY;BYDAY='+['SU','MO','TU','WE','TH','FR','SA'][when.getDay()])
+  if(r.freq==='monthly'){
+    const day=Number(r.month_date)
+    if(!Number.isInteger(day)||day<1||day>31)throw Error('Invalid day')
+    const matches=Array.from({length:Math.max(1,day-27)},(_,i)=>Math.min(day,28)+i).join(',')
+    rule.push('RRULE:FREQ=MONTHLY;BYMONTHDAY='+matches+(day>28?';BYSETPOS=-1':''))
+  }
+  const stamp=now.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z'
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Viya//Reminders//EN','BEGIN:VEVENT',
+    'UID:'+r.id+'@heyviya.vercel.app','DTSTAMP:'+stamp,'DTSTART:'+start,'DURATION:PT5M',
+    ...rule,'SUMMARY:Viya reminder','DESCRIPTION:Open Viya to review your reminder.',
+    'URL:https://heyviya.vercel.app/reminders','BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY',
+    'DESCRIPTION:Viya reminder','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n')
+}
+
+export function downloadCalendar(content,name){
+  const url=URL.createObjectURL(new Blob([content],{type:'text/calendar;charset=utf-8'}))
+  const link=document.createElement('a')
+  link.download=name
+  link.href=url
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+}

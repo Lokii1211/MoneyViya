@@ -79,12 +79,20 @@ export default function Report() {
     return { overBudgetDays, totalDays: relevantDays.length, budgetedTotal, actualTotal: expenses }
   }, [dailyBudget, dailySpend, isCurrentMonth, daysElapsed, expenses])
 
-  const shareReport = () => {
+  const [preview,setPreview]=useState(false)
+  const reportText=()=>{
     const name = user?.name || 'User'
-    const text = `${name}'s ${monthLabel} Report\n\nIncome: ${formatINR(income)}\nExpenses: ${formatINR(expenses)}\nNet logged cash flow: ${formatINR(savings)}\n\nTop categories:\n${categoryBreakdown.slice(0, 3).map(c => `${getCategoryIcon(c.name)} ${c.name}: ${formatINR(c.amount)}`).join('\n')}\n\nPowered by Viya`
-    if (navigator.share) navigator.share({ title: 'Monthly Report', text })
-    else { navigator.clipboard.writeText(text); toast.show('Report copied!', 'success') }
+    return `${name}'s ${monthLabel} Report\n\nIncome: ${formatINR(income)}\nExpenses: ${formatINR(expenses)}\nNet logged cash flow: ${formatINR(savings)}\n\nTop categories:\n${categoryBreakdown.slice(0, 3).map(c => `${getCategoryIcon(c.name)} ${c.name}: ${formatINR(c.amount)}`).join('\n')}\n\nPowered by Viya`
   }
+  const shareReport=async()=>{
+    try{
+      const text=reportText()
+      if(navigator.share)await navigator.share({title:'Monthly Report',text})
+      else{await navigator.clipboard.writeText(text);toast.show('Report copied!', 'success')}
+      setPreview(false)
+    }catch(error){if(error.name!=='AbortError')toast.show('Could not share. Copy the preview manually.','error')}
+  }
+  useEffect(()=>setPreview(false),[phone,monthOffset])
 
   if (loading) return (
     <div className="page" style={{ paddingBottom: 100 }}>
@@ -107,11 +115,17 @@ export default function Report() {
           <button onClick={() => nav(-1)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4, color: 'var(--text)' }}><ArrowLeft size={20} /></button>
           <h2 style={{ fontSize: 20, fontWeight: 800 }}>Monthly Report</h2>
         </div>
-        <button onClick={shareReport} style={{ padding: '6px 12px', background: 'var(--primary-dim)', border: '1px solid rgba(0,208,132,0.2)', borderRadius: 10, color: 'var(--primary)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+        <button onClick={()=>setPreview(!preview)} aria-expanded={preview} style={{ padding: '6px 12px', background: 'var(--primary-dim)', border: '1px solid rgba(0,208,132,0.2)', borderRadius: 10, color: 'var(--primary)', fontWeight: 700, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
           <Share2 size={14} /> Share
         </button>
       </div>
 
+      {preview&&<section className="card" style={{marginBottom:16,overflowWrap:'anywhere'}}>
+        <h3>Review before sharing</h3>
+        <p style={{whiteSpace:'pre-wrap',marginBlock:14}}>{reportText()}</p>
+        <button className="btn-primary" onClick={shareReport}>{navigator.share?'Share these amounts':'Copy these amounts'}</button>
+        <button className="btn-secondary" onClick={()=>setPreview(false)}>Cancel</button>
+      </section>}
       {/* Month Selector */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16, marginBottom: 20 }}>
         <button onClick={() => setMonthOffset(o => o - 1)} style={{ background: 'var(--bg-secondary)', border: 'none', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

@@ -1,3 +1,4 @@
+import {downloadCalendar} from '../lib/checkin'
 import {tr} from '../lib/i18n'
 import GoalBasket from './GoalBasket'
 import { useState, useRef, useEffect } from 'react'
@@ -26,12 +27,7 @@ function DailyPrompt({initial}){
     setBusy(true)
     try{
       if(!android){
-        const url=URL.createObjectURL(new Blob([calendarInvite(time)],{type:'text/calendar;charset=utf-8'}))
-        const link=document.createElement('a')
-        link.href=url
-        link.download='Viya-daily.ics'
-        link.click()
-        setTimeout(()=>URL.revokeObjectURL(url),2000)
+        downloadCalendar(calendarInvite(time),'Viya-daily.ics')
         setNotice('Open the downloaded file in Calendar and enable alerts. Remove the event there to stop.')
       }else{
         if(off)await cancelDaily()

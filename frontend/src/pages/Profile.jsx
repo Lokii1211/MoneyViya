@@ -408,8 +408,8 @@ export default function Profile() {
                   { path: '/portfolio', emoji: '💹', label: 'Portfolio' },
                   { path: '/predictions', emoji: '🔮', label: 'Predictions' },
                   { path: '/community', emoji: '👥', label: 'Community' },
-                  { path: '/review', emoji: '⭐', label: 'Year in Review' },
-                  { path: '/morning-brief', emoji: '☀️', label: 'Morning Brief' },
+                  { path: '/review', emoji: '⭐', label: 'Money review' },
+                  { path: '/morning-brief', emoji: '☀️', label: 'Daily Brief' },
                   { path: '/weekly-report', emoji: '📊', label: 'Weekly Report' },
                 ].map((mod, i) => (
                   <button key={i} onClick={() => nav(mod.path)} className={`life-module-btn tone-${i % 3}`}>

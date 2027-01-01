@@ -4371,3 +4371,11 @@ html:not([lang="en"]) .home-overview button small{display:block}
 .circles .form-input{width:100%;min-width:0;box-sizing:border-box;font-size:16px}
 .circles :is(p,label){font-size:14px}
 @media(max-width:360px){.circle-actions :is(button,a){padding:7px;font-size:13px}}
+.reminders-view .rm-item{align-items:flex-start;gap:8px}
+.reminders-view .rm-item-actions{flex-direction:column}
+.reminders-view .rm-item-title{white-space:normal;overflow-wrap:anywhere}
+.reminders-view .rm-item-desc{overflow-wrap:anywhere}
+.reminders-view .rm-export{display:flex;align-items:center;gap:6px;min-height:40px;border:1px solid var(--border);padding:7px 9px;margin-block:5px;background:var(--bg);color:var(--text);font:inherit;font-size:13px;border-radius:12px;cursor:pointer}
+.reminders-view .rm-delete-btn{width:40px;height:40px}
+.reminders-view .rm-stats-lbl{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:370px){.reminders-view .rm-item-left{gap:6px}.reminders-view .rm-item-icon{width:25px;height:30px;font-size:19px}}

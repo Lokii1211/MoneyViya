@@ -69,7 +69,7 @@ export default function Home() {
   }, [phone,day])
 
 
-  const budget = data?.daily_budget || 1000
+  const budget = Number(data?.daily_budget) || 1000
   const name = data?.name || user?.name || 'User'
   const moneyLeft = Math.round((budget - todaySpent) * 100) / 100
   const maxStreak = habits.reduce((m, h) => Math.max(m, h.current_streak || 0), 0)
@@ -77,14 +77,14 @@ export default function Home() {
   const todayDone = checkins.length
   const budgetPct = income > 0 ? Math.round((expense / income) * 100) : 0
 
-  const todayKey = ledgerDate(new Date())
+  const todayKey = data?.routine?.today || day
   const remindersToday=reminders.filter(r=>dueOn(r,todayKey))
 
   const briefItems = []
   if (moneyLeft < 0) briefItems.push({ icon: '\u{1F534}', text: `Over budget by ₹${Math.abs(moneyLeft)} — review expenses`, to: '/expenses' })
   else if (moneyLeft < 200) briefItems.push({ icon: '⚠️', text: `Only ₹${moneyLeft} left today — spend wisely!`, to: '/expenses' })
   const overdueBills = bills.filter(b => b.status !== 'paid' && b.due_date && b.due_date < todayKey)
-  const dueSoonBills = bills.filter(b => b.status !== 'paid' && b.due_date && !overdueBills.includes(b) && b.due_date <= ledgerDate(new Date(Date.now()+2*86400000)))
+  const dueSoonBills = bills.filter(b => b.status !== 'paid' && b.due_date && !overdueBills.includes(b) && b.due_date <= ledgerDate(new Date(Date.parse(todayKey)+2*86400000)))
   const overdueEmis = overdueBills.filter(b => b.bill_type === 'emi')
   const dueSoonEmis = dueSoonBills.filter(b => b.bill_type === 'emi')
   if (overdueEmis.length) briefItems.push({ icon: '\u{1F3E6}', text: `${overdueEmis.length} EMI${overdueEmis.length > 1 ? 's' : ''} overdue — pay now`, to: '/bills' })
@@ -195,7 +195,7 @@ export default function Home() {
               <span className="brief-label">
                 {period === 'morning' ? '☀️' : period === 'evening' ? '\u{1F305}' : period === 'night' ? '\u{1F319}' : '\u{1F324}️'} {tr("Daily Brief")}
               </span>
-              <button className="brief-viewall" onClick={() => nav('/reminders')}>{tr("Reminders")} {'→'}</button>
+              <button className="brief-viewall" onClick={() => nav('/morning-brief')}>{tr("Plan Day")} {'→'}</button>
             </div>
             <div className="brief-headline">{tr(emptyBrief ? 'Things to try' : 'Today’s updates')}</div>
             <div className="brief-list stagger">

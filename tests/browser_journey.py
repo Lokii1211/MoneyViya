@@ -43,6 +43,8 @@ def fixture(route):
             assert data.get('requestId')
             purchases.append(dict(**data['data'],id=1,created_at='2026-12-30T05:00:00'))
         out['rows']=purchases
+    if action=='data' and data.get('table')=='user_reminders' and data['op']=='GET':
+        out['rows']=[dict(id='sample-reminder',title='Read before bed',enabled=True,freq='weekly',weekday='Sunday',time='21:15:00')]
     if action=='data' and data.get('table')=='family_connections':
         if data['op']=='POST':
             assert data['data']['connection_type']=='family'
@@ -220,6 +222,15 @@ with sync_playwright() as pw:
         expect(draft).to_have_value('Review\n\nLunch,180')
         expect(page.get_by_role('button',name='Send',exact=True)).to_be_visible()
         print('Attachment review passed without auto-send')
+        page.goto(ROOT+'/reminders')
+        with page.expect_download() as reminder:
+            page.get_by_role('button',name='Save to calendar',exact=True).click()
+        ics=reminder.value.path().read_text()
+        assert 'RRULE:FREQ=WEEKLY;BYDAY=SU' in ics and 'Read before bed' not in ics
+        page.get_by_role('button',name='Delete Read before bed').click()
+        page.get_by_role('button',name='Keep',exact=True).click()
+        expect(page.get_by_text('Read before bed',exact=True)).to_be_visible()
+        print('Private calendar export and reminder delete cancellation passed')
         page.goto(ROOT+'/onboarding')
         expect(page.locator('.ob-card img')).to_have_js_property('naturalWidth',192)
         page.get_by_role('button',name='Log my first expense').click()
@@ -237,6 +248,10 @@ with sync_playwright() as pw:
             expect(page.locator('.chat-row.assistant').last).to_contain_text(answer)
         assert draft.bounding_box()['height']<=50
         screen('period-reports')
+        ask('daily brief')
+        expect(page.locator('.chat-row.assistant').last).to_contain_text('Spent today')
+        ask('this month food expense')
+        expect(page.locator('.chat-row.assistant').last).to_contain_text('Food · ₹42.35')
         page.get_by_role('button',name='Voice',exact=True).click()
         page.get_by_role('button',name='Close voice',exact=True).click()
         page.add_init_script("""window.SpeechRecognition=class {
@@ -254,6 +269,24 @@ with sync_playwright() as pw:
         draft.fill('')
         assert draft.bounding_box()['height']<=50
         page.set_viewport_size(dict(width=320,height=740))
+        page.goto(ROOT+'/morning-brief')
+        expect(page.locator('.dg-hero')).to_contain_text('₹500')
+        page.get_by_role('button',name='Tomorrow',exact=True).click()
+        expect(page.locator('.dg-hero')).to_contain_text('Spending limit')
+        screen('tomorrow')
+        page.goto(ROOT+'/weekly-report')
+        expect(page.locator('.dg-chart button')).to_have_count(7)
+        page.locator('.dg-chart button').first.click()
+        expect(page.locator('.dg-chart button').first).to_have_attribute('aria-pressed','true')
+        screen('week')
+        page.goto(ROOT+'/review')
+        expect(page.locator('.dg-chart')).to_be_visible()
+        page.locator('.dg-tabs button').last.click()
+        page.get_by_role('button',name='Share',exact=True).click()
+        expect(page.get_by_text('Review before sharing')).to_be_visible()
+        page.get_by_role('button',name='Cancel',exact=True).click()
+        expect(page.get_by_text('Review before sharing')).not_to_be_visible()
+        print('Daily and weekly views, chart selection and monthly privacy check passed')
         page.goto(ROOT+'/family')
         page.get_by_label("Invite by Viya phone number").fill('0000000153')
         page.get_by_role('button',name='Review invite').click()

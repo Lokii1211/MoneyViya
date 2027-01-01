@@ -1,3 +1,6 @@
+import {habitDays,shift} from '../lib/digest'
+import {ledgerDate} from '../lib/account'
+import {getLang} from '../lib/i18n'
 import {tr} from '../lib/i18n'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -83,17 +86,33 @@ export default function Habits() {
   // Health still owns the deeper metrics (sleep, calories, weight, mood, trends).
   const [vitals, setVitals] = useState({ steps: 0, water_glasses: 0 })
 
-  const loadData = useCallback(async () => {
-    const [h, c, v] = await Promise.all([api.getHabits(phone), api.getCheckins(phone), api.getHealthLog(phone)])
-    setHabits(h || [])
-    const map = {}
-    ;(c || []).forEach(ci => { map[ci.habit_id] = true })
-    setCheckins(map)
-    if (v) setVitals({ steps: v.steps || 0, water_glasses: v.water_glasses || 0 })
-    setLoading(false)
-  }, [phone])
-
-  useEffect(() => { if (phone) loadData() }, [loadData])
+  const [history,setHistory]=useState([])
+  const [failed,setFailed]=useState(false)
+  const [today,setToday]=useState(()=>ledgerDate(new Date()))
+  const requests=useRef(0)
+  const loadData=useCallback(async()=>{
+    const seq=++requests.current
+    try{
+      const [{habits,checkins},health]=await Promise.all([
+        api.habitWindow(phone,shift(today,-6),today),api.getHealthLog(phone)
+      ])
+      if(seq!==requests.current)return
+      const days=habitDays(checkins,habits,today)
+      setHabits(habits.map(h=>({...h,current_streak:h.last_completed&&h.last_completed<shift(today,-1)?0:h.current_streak})))
+      setHistory(days)
+      setCheckins(Object.fromEntries(days[6].ids.map(id=>[id,true])))
+      setVitals({steps:health?.steps||0,water_glasses:health?.water_glasses||0})
+      setFailed(false)
+    }catch{if(seq===requests.current)setFailed(true)}
+    finally{if(seq===requests.current)setLoading(false)}
+  },[phone,today])
+  useEffect(()=>{
+    if(phone)loadData()
+    const tick=()=>setToday(ledgerDate(new Date()))
+    const timer=setInterval(tick,30000)
+    window.addEventListener('focus',tick)
+    return ()=>{requests.current++;clearInterval(timer);window.removeEventListener('focus',tick)}
+  },[loadData,phone])
 
   const showT = (msg, type = 'success') => {
     setToast({ msg, type })
@@ -117,6 +136,7 @@ export default function Habits() {
 
   const pending=useRef(false)
   const toggleCheckin = async (habitId) => {
+    if(ledgerDate(new Date())!==today){setToday(ledgerDate(new Date()));return}
     if(pending.current)return
     pending.current=true
     const result = await api.checkinHabit(habitId, phone)
@@ -169,7 +189,7 @@ export default function Habits() {
   const doneCount = habits.filter(h=>checkins[h.id]).length
   const totalCount = habits.length
   const bestStreak = habits.reduce((s, h) => Math.max(s, h.longest_streak || 0), 0)
-  const totalStreak = habits.reduce((s, h) => s + (h.current_streak || 0), 0)
+  const daysTracked=history.filter(day=>day.ids.length).length
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0
 
   const getMotivation = () => {
@@ -182,12 +202,11 @@ export default function Habits() {
   }
   const motivation = getMotivation()
 
-  // Get week dates for mini-calendar
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() - 6 + i)
-    return { label: d.toLocaleDateString('en-IN', { weekday: 'narrow' }), isToday: i === 6 }
-  })
+  const weekDays=history.map((d,i)=>({
+    label:new Date(d.date+'T12:00:00Z').toLocaleDateString(getLang()+'-IN',{weekday:'narrow',timeZone:'Asia/Kolkata'}),
+    date:d.date,isToday:i===6,count:i===6?doneCount:d.ids.length
+  }))
+  if(failed)return <div className="page" role="alert">Couldn’t load check-ins. <button className="btn-secondary" onClick={loadData}>Retry</button></div>
 
   return (
     <div className="page">
@@ -294,8 +313,8 @@ export default function Habits() {
                 <div className="hb-hero-stat-label">{tr("Best Streak")}</div>
               </div>
               <div className="hb-hero-stat">
-                <div className="hb-hero-stat-val" style={{color:'#7C6AF9'}}>{totalStreak}</div>
-                <div className="hb-hero-stat-label">Streak days</div>
+                <div className="hb-hero-stat-val" style={{color:'#7C6AF9'}}>{daysTracked}/7</div>
+                <div className="hb-hero-stat-label">{getLang()==='ta'?'பதிவு நாட்கள்':'Active days'}</div>
               </div>
               <div className="hb-hero-stat">
                 <div className="hb-hero-stat-val" style={{color:'#38bdf8'}}>{totalCount-doneCount}</div>
@@ -330,9 +349,10 @@ export default function Habits() {
           {/* Week mini-calendar */}
           <motion.div initial={{opacity:0}} animate={{opacity:1}} transition={{delay:0.08}} className="hb-week-row">
             {weekDays.map((d, i) => (
-              <div key={i} className={`hb-week-day${d.isToday ? ' today' : ''}`}>
+              <div key={d.date} title={d.date} className={`hb-week-day${d.isToday ? ' today' : ''}`}>
                 <div className="hb-week-label">{d.label}</div>
-                <div className={`hb-week-dot ${d.isToday ? (progressPct > 0 ? 'done' : 'empty') : 'past'}`} />
+                <small>{d.count}</small>
+                <div className={`hb-week-dot ${d.count ? 'done' : 'empty'}`} />
               </div>
             ))}
           </motion.div>
