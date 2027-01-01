@@ -94,7 +94,7 @@ export default function Budget() {
   const [refreshing, setRefreshing] = useState(false)
 
   // ── Daily budget state ──
-  const [dailyBudget, setDailyBudget] = useState(1000)
+  const [dailyBudget, setDailyBudget] = useState(null)
   const [todaySpent, setTodaySpent] = useState(0)
   const [userAge, setUserAge] = useState(30)
   const [showBudgetModal, setShowBudgetModal] = useState(false)
@@ -116,7 +116,8 @@ export default function Budget() {
         api.monthTransactions(phone),
       ])
 
-      if (user?.daily_budget) setDailyBudget(Number(user.daily_budget))
+      if (!user) throw Error('Budget unavailable')
+      setDailyBudget(validAmount(user.daily_budget)?Number(user.daily_budget):null)
       if (user?.age) setUserAge(Number(user.age))
       const todayStr = ledgerDate(new Date())
       const spentToday = totals(transactions).todaySpent
@@ -124,7 +125,7 @@ export default function Budget() {
 
       // Real over-budget notification — once per day, not just a passive banner
       if (user?.daily_budget && spentToday > Number(user.daily_budget)) {
-        const dedupKey = `mv_overbudget_notified_${todayStr}`
+        const dedupKey = `mv_overbudget_notified_${phone}_${todayStr}`
         if (!localStorage.getItem(dedupKey)) {
           localStorage.setItem(dedupKey, '1')
           api.addNotification(phone, `You've gone over your daily budget — spent ₹${Math.round(spentToday)} of ₹${Math.round(Number(user.daily_budget))}`, 'budget')
@@ -167,7 +168,7 @@ export default function Budget() {
 
   // ── Daily budget: open/save ──
   function openBudgetModal() {
-    setManualInput(String(dailyBudget))
+    setManualInput(String(dailyBudget??''))
     setSuggestForm(f => ({ ...f, age: f.age || String(userAge) }))
     setSuggestion(null)
     setBudgetMode('manual')
@@ -339,9 +340,9 @@ export default function Budget() {
       <motion.div className="daily-budget-card" {...fadeUp} transition={{ duration: 0.35 }}>
         <div className="dbc-left">
           <div className="dbc-label">{tr("Daily Budget")}</div>
-          <div className="dbc-amount">{formatINR(dailyBudget)}</div>
-          <div className={`dbc-today ${todaySpent > dailyBudget ? 'over' : ''}`}>
-            {todaySpent > dailyBudget
+          <div className="dbc-amount">{dailyBudget?formatINR(dailyBudget):'—'}</div>
+          <div className={`dbc-today ${dailyBudget && todaySpent > dailyBudget ? 'over' : ''}`}>
+            {!dailyBudget?tr('Spent')+' '+formatINR(todaySpent):todaySpent > dailyBudget
               ? <><AlertTriangle size={12} /> {formatINR(todaySpent - dailyBudget)} over today</>
               : `${formatINR(dailyBudget - todaySpent)} left today`}
           </div>

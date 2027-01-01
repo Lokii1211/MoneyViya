@@ -3,7 +3,7 @@ import {tr} from '../lib/i18n'
 import {dueOn} from '../lib/checkin'
 import { encouragement } from '../lib/coach'
 import DailyCheck from '../components/DailyCheck'
-import { ledgerDate } from '../lib/account'
+import { ledgerDate,validAmount } from '../lib/account'
 import { homeSummary, goalPlan } from '../lib/rhythm'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -69,9 +69,9 @@ export default function Home() {
   }, [phone,day])
 
 
-  const budget = Number(data?.daily_budget) || 1000
+  const budget = validAmount(data?.daily_budget)?Number(data.daily_budget):null
   const name = data?.name || user?.name || 'User'
-  const moneyLeft = Math.round((budget - todaySpent) * 100) / 100
+  const moneyLeft = budget===null?null:(Math.round(budget*100)-Math.round(todaySpent*100))/100
   const maxStreak = habits.reduce((m, h) => Math.max(m, h.current_streak || 0), 0)
   const totalHabits = habits.length
   const todayDone = checkins.length
@@ -82,7 +82,7 @@ export default function Home() {
 
   const briefItems = []
   if (moneyLeft < 0) briefItems.push({ icon: '\u{1F534}', text: `Over budget by ₹${Math.abs(moneyLeft)} — review expenses`, to: '/expenses' })
-  else if (moneyLeft < 200) briefItems.push({ icon: '⚠️', text: `Only ₹${moneyLeft} left today — spend wisely!`, to: '/expenses' })
+  else if (moneyLeft!==null && moneyLeft < 200) briefItems.push({ icon: '⚠️', text: `Only ₹${moneyLeft} left today — spend wisely!`, to: '/expenses' })
   const overdueBills = bills.filter(b => b.status !== 'paid' && b.due_date && b.due_date < todayKey)
   const dueSoonBills = bills.filter(b => b.status !== 'paid' && b.due_date && !overdueBills.includes(b) && b.due_date <= ledgerDate(new Date(Date.parse(todayKey)+2*86400000)))
   const overdueEmis = overdueBills.filter(b => b.bill_type === 'emi')
@@ -164,10 +164,12 @@ export default function Home() {
           <TodayHero remaining={moneyLeft} goal={goals.some(g=>Number(g.current_amount)<Number(g.target_amount))}/>
           <div className="home-overview">
             <button className="today-tile" onClick={()=>nav('/budget')}>
+              {budget===null?<><span>{tr('Spent')}</span><b>{formatINR(todaySpent)}</b><small>{tr('Daily Budget')} →</small></>:<>
               <span>{tr(moneyLeft<0?'Over today’s limit':'Left today')}</span>
               <b key={moneyLeft}>{formatINR(Math.abs(moneyLeft))}</b>
               <span className="today-meter"><i style={{width:Math.min(100,todaySpent/budget*100)+'%'}}/></span>
               <small>{formatINR(todaySpent)} {tr("Spent")} · {tr(data.daily_budget?'Limit':'Default')} {formatINR(budget)}</small>
+              </>}
             </button>
             <button className="habit-tile" onClick={()=>nav('/habits')}>
               <span>{tr("Today’s habits")}</span>

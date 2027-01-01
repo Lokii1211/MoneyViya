@@ -10,6 +10,8 @@ goal = dict(id=1, name='Trip',icon='🎯',target_amount=100,current_amount=99.90
 errors = []
 seen = []
 purchases = []
+plans=[]
+bill_fault=[]
 coach_goals = []
 connections=[]
 model_requests = []
@@ -38,6 +40,16 @@ def fixture(route):
         if data.get('op')=='PATCH':
             user.update(data['data'])
         out['rows']=[user]
+    if action=='data' and data.get('table')=='bills_and_dues':
+        if bill_fault:
+            return route.fulfill(status=503,json=dict(ok=False,error="Example offline"))
+        if data['op']=='POST':
+            assert data['data']['frequency']=='weekly'
+            plans.append(dict(**data['data'],id='renew-1'))
+        if data['op']=='PATCH':
+            assert 'due_date=eq.2027-01-04' in data['params']
+            plans[0].update(data['data'])
+        out['rows']=plans
     if action=='data' and data.get('table')=='transactions':
         if data.get('op')=='POST':
             assert data.get('requestId')
@@ -380,6 +392,53 @@ with sync_playwright() as pw:
         expect(page.locator('.bottom-nav')).to_contain_text('Home')
         print('Separate year-end goals, explicit language selection, cancellation, persistence and translated screens passed')
         print('Coach plan, duplicate, contribution, income, daily reminder and grounded AI passed')
+        page.clock.set_fixed_time('2026-12-30T12:00:00Z')
+        page.set_viewport_size(dict(width=320,height=780))
+        page.goto(ROOT+'/expenses')
+        page.get_by_role('button',name='SMS',exact=True).click()
+        page.get_by_placeholder('INR 450 debited to SWIGGY').fill('INR 42.35 debited to SWIGGY')
+        page.get_by_role('button',name='Review SMS').click()
+        expect(page.locator('input.big-input')).to_have_value('42.35')
+        screen('sms-review')
+        duplicate=[]
+        def dismiss_repeat(dialog):
+            duplicate.append(dialog.message)
+            dialog.dismiss()
+        page.once('dialog',dismiss_repeat)
+        page.get_by_role('button',name='Add Expense',exact=True).click()
+        expect(page.locator('input.big-input')).to_be_visible()
+        assert len(purchases)==2 and 'Possible duplicate' in duplicate[0]
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.get_by_role('button',name='Add Expense',exact=True).click()
+        expect(page.locator('input.big-input')).to_have_count(0)
+        assert len(purchases)==3
+        purchases.extend(dict(id=i+10,description='Stream One',amount=100,type='expense',category='Entertainment',
+                              created_at='2026-12-'+d+'T08:00:00Z') for i,d in enumerate(['14','21','28']))
+        page.get_by_role('button',name=re.compile('Renewals')).click()
+        page.get_by_role('button',name='Find repeats').click()
+        expect(page.locator('.rn-item')).to_contain_text('Stream One')
+        assert not plans
+        page.get_by_role('button',name='Review',exact=True).click()
+        expect(page.locator('.rn-form input[type=date]')).to_have_value('2027-01-04')
+        screen('renewal-review')
+        page.get_by_role('button',name='Track renewal').click()
+        expect(page.locator('.dg-pair')).to_contain_text('₹433.33')
+        expect(page.locator('.dg-hero')).to_contain_text('₹100')
+        assert len(plans)==1
+        page.once('dialog',lambda dialog:dialog.accept())
+        page.get_by_role('button',name='Mark cycle paid').click()
+        expect(page.locator('.rn-item')).to_contain_text('2027-01-11')
+        assert len(purchases)==6
+        page.goto(ROOT+'/chat')
+        ask('my subscriptions')
+        expect(page.locator('.chat-row.assistant').last).to_contain_text('Stream One')
+        bill_fault.append(True)
+        page.goto(ROOT+'/bills')
+        expect(page.get_by_text('Could not load bills.',exact=False)).to_be_visible()
+        bill_fault.clear()
+        page.get_by_role('button',name='Retry').click()
+        expect(page.get_by_text('Stream One',exact=True)).to_be_visible()
+        print('Duplicate cancellation, override, SMS draft, renewal review, guarded payment, chat and bill retry passed')
         store_previews(browser, ctx.storage_state())
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')

@@ -1,0 +1,13 @@
+.rn-item,.rn-form label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-content:start}
+.rn-item{padding-block:5px}
+.rn-item>button,.rn-actions button:first-child{border:0;border-radius:16px;background:#07513e;color:#f1ffda;min-height:46px;padding:8px 14px;font-weight:700}
+.rn-form{scroll-margin:90px 0 110px}
+.rn-form label{font-size:14px;font-weight:650}
+.rn-form .form-input{width:100%;min-width:0;font-size:16px;min-height:46px}
+.rn-error{padding:14px;border-radius:14px;background:#fdf2e6;color:#753615}
+.rn-actions button:disabled,.rn-item button:disabled{opacity:.55}
+@media(prefers-reduced-motion:no-preference){
+ .rn-form,.rn-item{animation:rn-open .22s ease-out}
+ .rn-item button:active,.rn-actions button:active{transform:scale(.97)}
+ @keyframes rn-open{from{opacity:0;transform:translateY(6px)}}
+}

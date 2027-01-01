@@ -16,7 +16,7 @@ export default function Challenges(){
     return ()=>{live=false}
   },[])
   const {week}=homeSummary(snapshot)
-  const budget=snapshot?.daily_budget || 1000
+  const budget=snapshot?.daily_budget || null
   const items=challenges(week,snapshot?.routine.noSpend,budget)
   return <div className="page page-padded quests">
     <Link to="/"><ArrowLeft size={16}/> {tr("Home")}</Link>
@@ -32,7 +32,7 @@ export default function Challenges(){
         <small>{count>=target?'✓ Complete':(target-count)+' more '+(target-count===1?'day':'days')}</small>
       </section>)}
       <section className="quest">
-        <h2>Today’s limit</h2><strong>{formatINR(budget)}</strong><p>Changing the limit recalculates your in-range days.</p>
+        <h2>Today’s limit</h2><strong>{budget?formatINR(budget):'Set a limit'}</strong><p>Changing the limit recalculates your in-range days.</p>
         <Link to="/budget">Edit limit →</Link>
       </section>
     </div>}

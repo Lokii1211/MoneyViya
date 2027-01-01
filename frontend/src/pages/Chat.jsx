@@ -280,7 +280,7 @@ export default function Chat() {
         :await coachReply(msg,phone,user)
       if(coached){
         setMessages(prev=>[...prev.slice(0,-1).map(m=>updated&&m.draft===last?{...m,draft:null}:m),{...userMsg,privatePlan:true},{
-          role:'assistant',content:coached.reply,draft:coached.draft,privatePlan:true,time:new Date().toISOString()}])
+          role:'assistant',content:coached.reply,renewals:coached.renewals,draft:coached.draft,privatePlan:true,time:new Date().toISOString()}])
         return
       }
       // Keep financial drafts out of follow-up model history.
@@ -439,6 +439,7 @@ export default function Chat() {
                   )}
                   <div dangerouslySetInnerHTML={{ __html: fmt(m.content) }} />
                 </div>
+                {m.renewals&&<button className="btn-secondary" onClick={()=>nav('/subscriptions')}>{getLang()==='ta'?'சந்தாக்கள்':'Review renewals'} →</button>}
                 {m.draft&&<CoachCard draft={m.draft} phone={phone} openPlans={openPlans.current}/>}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: m.role === 'assistant' ? 'flex-start' : 'flex-end', gap: 8 }}>
                   <div className={`chat-time ${m.role}`}>

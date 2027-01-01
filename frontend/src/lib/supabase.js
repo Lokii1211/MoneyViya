@@ -223,10 +223,21 @@ export const api = {
     return upsert('medicine_checkins', { medicine_id: medicineId, phone, checked_date: today, taken: true }, 'medicine_id,checked_date')
   },
 
+  async billLedger(phone) {
+    const result=[]
+    for(let offset=0;offset<=100000;offset+=200){
+      const batch=await rows('bills_and_dues','GET',phoneFilter(phone)+'&order=due_date.asc,id.asc&limit=200&offset='+offset)
+      result.push(...batch)
+      if(batch.length<200)return result
+    }
+    throw Error('Bill limit reached')
+  },
+  advanceBill: (bill,date)=>update('bills_and_dues','id=eq.'+bill.id+'&status=eq.'+bill.status+'&due_date=eq.'+bill.due_date,
+    {status:'pending',due_date:date,last_paid_at:new Date().toISOString()}),
   async getBills(phone) { return query('bills_and_dues', `?${phoneFilter(phone)}&select=*&order=due_date.asc`) },
   async addBill(phone, data) { return insert('bills_and_dues', { phone, ...data }) },
   async updateBill(id, data) { return update('bills_and_dues', `id=eq.${id}`, data) },
-  async deleteBill(id) { return remove('bills_and_dues', `id=eq.${id}`) },
+  deleteBill: (id,due)=>remove('bills_and_dues','id=eq.'+id+(due?'&due_date=eq.'+due:'')),
   async markBillPaid(id) { return update('bills_and_dues', `id=eq.${id}`, { status: 'paid', last_paid_at: new Date().toISOString() }) },
 
   async getInvestments(phone) { return query('investments', `?${phoneFilter(phone)}&select=*&order=created_at.desc`) },

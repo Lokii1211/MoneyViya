@@ -20,7 +20,7 @@ export function homeSummary(snapshot, now=new Date()){
 
 export function challenges(week,noSpend,budget){
   const {days,completed}=checkinWeek(week,noSpend)
-  const within=days.filter(d=>d.status!=='open' && d.paise<=Math.round(budget*100)).length
+  const within=days.filter(d=>Number(budget)>0 && d.status!=='open' && d.paise<=Math.round(budget*100)).length
   let streak=0
   for(const d of days.slice().reverse()){
     if(d.status==='open')break
@@ -28,7 +28,7 @@ export function challenges(week,noSpend,budget){
   }
   return [
     {name:'First three',count:completed,target:3,detail:'Check in on three days this week.'},
-    {name:'Stay in range',count:within,target:5,detail:'Track five days within your current daily limit.'},
+    {name:'Stay in range',count:within,target:5,detail:Number(budget)>0?'Track five days within your current daily limit.':'Set a daily budget to start this challenge.'},
     {name:'Full week',count:streak,target:7,detail:'Check in seven days in a row, including today.'},
   ]
 }

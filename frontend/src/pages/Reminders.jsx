@@ -111,8 +111,8 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
 
   /* Over-budget today */
   const todaySpent=homeSummary(userData).todaySpent
-  const dailyBudget = userData?.daily_budget || 1000
-  if (todaySpent > dailyBudget) {
+  const dailyBudget = Number(userData?.daily_budget)
+  if (dailyBudget>0 && todaySpent > dailyBudget) {
     alerts.push({
       id: 'over-budget',
       icon: <AlertTriangle size={17} />,

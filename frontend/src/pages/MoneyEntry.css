@@ -1,0 +1,10 @@
+.money-entry .entry-tools{display:grid;grid-template-columns:1fr .8fr 1.4fr;gap:6px;margin-bottom:14px}
+.entry-tools button{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--text);font:inherit;font-size:14px;font-weight:650;min-height:44px;background:var(--surface);border:1px solid var(--border);border-radius:15px;cursor:pointer}
+.entry-tools button:active{background:#12876522}
+.money-entry fieldset{min-width:0;margin-inline:0}
+.money-entry .txn-info{min-width:0;overflow-wrap:anywhere}
+.money-entry .txn-amount{max-width:40vw;overflow-wrap:anywhere;white-space:normal;font-variant-numeric:tabular-nums}
+.money-entry .delete-ghost{min-height:42px;min-width:40px}
+.money-entry .entry-form .form-actions{flex-wrap:wrap}
+.money-entry .entry-form .form-actions button{min-height:44px;white-space:normal}
+@media(max-width:380px){.money-entry .cat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.money-entry .cat-chip{white-space:normal;overflow-wrap:anywhere}}

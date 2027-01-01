@@ -1,3 +1,6 @@
+import {validAmount,ledgerDate} from '../lib/account'
+import {daysUntil,tracked} from '../lib/renewals'
+import {local} from '../components/Digest'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -19,16 +22,15 @@ const BILL_ICONS = {
 }
 
 function enrichBill(bill) {
-  const dueDate = bill.due_date ? new Date(bill.due_date) : null
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  const daysLeft = dueDate ? Math.ceil((dueDate - today) / 86400000) : 999
-  const status = daysLeft < 0 && bill.status !== 'paid' ? 'overdue' : bill.status
+  const daysLeft = daysUntil(bill.due_date)
+  const status = bill.status==='paid'?'paid':daysLeft<0?'overdue':'pending'
   return { ...bill, _daysLeft: daysLeft, status }
 }
 
 function getUrgencyClass(bill) {
   if (bill.status === 'paid') return 'paid'
   if (bill.status === 'overdue' || bill._daysLeft < 0) return 'overdue'
+  if (bill._daysLeft === null) return 'upcoming'
   if (bill._daysLeft <= 1) return 'due-now'
   if (bill._daysLeft <= 7) return 'upcoming'
   return 'upcoming'
@@ -37,14 +39,16 @@ function getUrgencyClass(bill) {
 function getUrgencyStyle(bill) {
   if (bill.status === 'paid') return { borderLeft: '4px solid #10B981', opacity: 0.75 }
   if (bill.status === 'overdue' || bill._daysLeft < 0) return { borderLeft: '4px solid #FF6B6B', background: 'rgba(255,107,107,0.04)' }
+  if (bill._daysLeft === null) return {}
   if (bill._daysLeft <= 1) return { borderLeft: '4px solid #F59E0B', background: 'rgba(245,158,11,0.04)' }
-  if (bill._daysLeft <= 7) return { borderLeft: '4px solid #10B981' }
+  if (bill._daysLeft !== null && bill._daysLeft <= 7) return { borderLeft: '4px solid #10B981' }
   return {}
 }
 
 function getUrgencyLabel(bill) {
   if (bill.status === 'paid') return { emoji: '✅', text: 'Paid', color: '#10B981' }
   if (bill.status === 'overdue' || bill._daysLeft < 0) return { emoji: '🔴', text: `Overdue by ${Math.abs(bill._daysLeft)}d`, color: '#FF6B6B' }
+  if (bill._daysLeft === null) return {emoji:'',text:'No date set',color:'var(--text2)'}
   if (bill._daysLeft === 0) return { emoji: '⚠️', text: 'Due Today', color: '#F59E0B' }
   if (bill._daysLeft === 1) return { emoji: '⚠️', text: 'Due Tomorrow', color: '#F59E0B' }
   if (bill._daysLeft <= 7) return { emoji: '🟢', text: `Due in ${bill._daysLeft}d`, color: '#10B981' }
@@ -72,47 +76,66 @@ export default function Bills() {
   const nav = useNavigate()
   const toast = useToast()
   const [filter, setFilter] = useState('all')
-  const [bills, setBills] = useState([])
+  const [records, setBills] = useState([])
+  const bills=records.map(enrichBill)
   const [loading, setLoading] = useState(true)
+  const [failed,setFailed]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [today,setToday]=useState(()=>ledgerDate(new Date()))
+  useEffect(()=>{
+    const tick=()=>setToday(ledgerDate(new Date()))
+    const timer=setInterval(tick,30000)
+    window.addEventListener('focus',tick)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',tick)}
+  },[])
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', amount: '', due_date: '', bill_type: 'credit_card', auto_debit: false })
 
   const loadBills = useCallback(async () => {
     if (!phone) return
     setLoading(true)
+    setFailed(false)
     try {
-      const data = await api.getBills(phone)
-      if (data?.length) setBills(data.map(enrichBill))
+      const data = await api.billLedger(phone)
+      if (data?.length) setBills(data)
       else setBills([])
-    } catch (e) { console.error('Bills load error:', e) }
+    } catch (e) { setFailed(true) }
     setLoading(false)
   }, [phone])
 
-  useEffect(() => { loadBills() }, [loadBills])
+  useEffect(() => { loadBills() }, [loadBills,today])
 
   const handleMarkPaid = async (bill) => {
+    if(tracked(bill))return nav('/subscriptions')
+    if(busy||!window.confirm('Mark as paid? This only updates the bill. No payment or expense will be created.'))return
+    setBusy(true)
     try {
       const ok = await api.markBillPaid(bill.id)
       if (!ok) { toast.show('Failed to mark paid', 'error'); return }
       setBills(prev => prev.map(b => b.id === bill.id ? { ...b, status: 'paid' } : b))
       toast.show(`${bill.name} marked as paid!`, 'success')
-    } catch { toast.show('Failed to mark paid', 'error') }
+    } catch { toast.show('Failed to mark paid', 'error') } finally { setBusy(false) }
   }
 
   const handleDelete = async (bill) => {
+    if(busy||!window.confirm('Remove this bill from Viya? This does not cancel the service.'))return
+    setBusy(true)
     try {
-      const ok = await api.deleteBill(bill.id)
+      const ok = await api.deleteBill(bill.id,bill.due_date)
       if (!ok) { toast.show('Failed to delete bill', 'error'); return }
       setBills(prev => prev.filter(b => b.id !== bill.id))
       toast.show(`${bill.name} deleted`, 'info')
-    } catch { toast.show('Failed to delete bill', 'error') }
+    } catch { toast.show('Failed to delete bill', 'error') } finally { setBusy(false) }
   }
 
   const handleAdd = async () => {
-    if (!form.name || !form.amount) return toast.show('Name and amount are required', 'error')
+    if(busy)return
+    if(!form.name.trim()||!validAmount(form.amount))return toast.show('Check the bill name and amount','error')
+    setBusy(true)
     try {
       const ok = await api.addBill(phone, {
-        name: form.name,
+        name: form.name.trim(),
+        frequency:'once',
         amount: parseFloat(form.amount),
         due_date: form.due_date || null,
         bill_type: form.bill_type,
@@ -124,21 +147,21 @@ export default function Bills() {
       setForm({ name: '', amount: '', due_date: '', bill_type: 'credit_card', auto_debit: false })
       setShowForm(false)
       loadBills()
-    } catch { toast.show('Failed to add bill', 'error') }
+    } catch { toast.show('Failed to add bill', 'error') } finally { setBusy(false) }
   }
 
   // Derived data
   const filtered = bills.filter(b => {
     if (filter === 'all') return true
     if (filter === 'overdue') return b.status === 'overdue'
-    if (filter === 'upcoming') return b.status === 'pending' && b._daysLeft >= 0
+    if (filter === 'upcoming') return b.status === 'pending' && b._daysLeft !== null && b._daysLeft >= 0
     if (filter === 'paid') return b.status === 'paid'
     return true
   })
 
   const totalPending = bills.filter(b => b.status !== 'paid').reduce((s, b) => s + Number(b.amount || 0), 0)
   const overdueCount = bills.filter(b => b.status === 'overdue').length
-  const upcomingCount = bills.filter(b => b.status === 'pending' && b._daysLeft >= 0).length
+  const upcomingCount = bills.filter(b => b.status === 'pending' && b._daysLeft !== null && b._daysLeft >= 0).length
   const isEmpty = bills.length === 0 && !loading
 
   const filters = [
@@ -159,13 +182,14 @@ export default function Bills() {
             <p className="body-s text-secondary">Never miss a due date</p>
           </div>
         </div>
-        <button className="btn-primary" onClick={() => setShowForm(!showForm)}
+        <button className="btn-primary" aria-label="New bill" disabled={busy||loading||failed} onClick={() => setShowForm(!showForm)}
           style={{ width: 40, height: 40, borderRadius: '50%', padding: 0 }}>
           <Plus size={18} />
         </button>
       </div>
 
-      {loading ? <LoadingSkeleton /> : (
+      <button className="btn-secondary mb-16" onClick={()=>nav('/subscriptions')}>{local('Track renewals','சந்தாக்கள்')} →</button>
+      {failed?<div role="alert">Could not load bills. <button className="btn-secondary" onClick={loadBills}>Retry</button></div>:loading ? <LoadingSkeleton /> : (
         <>
           {/* Summary Card */}
           <div className="hero-card night" style={{ marginBottom: 16, padding: 20 }}>
@@ -198,7 +222,7 @@ export default function Bills() {
                 <div className="entry-form">
                   <div className="form-group">
                     <label>Bill Name</label>
-                    <input className="form-input" placeholder="e.g. Credit Card" value={form.name}
+                    <input className="form-input" maxLength={60} placeholder="e.g. Credit Card" value={form.name}
                       onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
                   </div>
                   <div className="form-group">
@@ -216,14 +240,14 @@ export default function Bills() {
                     <div className="cat-grid">
                       {Object.entries(BILL_ICONS).map(([key, cfg]) => (
                         <button key={key} className={`cat-chip ${form.bill_type === key ? 'active' : ''}`}
-                          onClick={() => setForm(f => ({ ...f, bill_type: key }))}>
+                          onClick={() => key==='subscription'?nav('/subscriptions'):setForm(f => ({ ...f, bill_type: key }))}>
                           {cfg.emoji} {cfg.emoji === '📺' ? 'Sub' : key.replace('_', ' ')}
                         </button>
                       ))}
                     </div>
                   </div>
                   <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <label style={{ flex: 1, margin: 0 }}>Auto-pay enabled</label>
+                    <label style={{ flex: 1, margin: 0 }}>Already on auto-pay with provider</label>
                     <button type="button" onClick={() => setForm(f => ({ ...f, auto_debit: !f.auto_debit }))}
                       style={{
                         width: 44, height: 24, borderRadius: 12, border: 'none', cursor: 'pointer',
@@ -239,7 +263,7 @@ export default function Bills() {
                   </div>
                   <div className="form-actions">
                     <button className="btn-secondary" onClick={() => setShowForm(false)}>Cancel</button>
-                    <button className="btn-primary" onClick={handleAdd}>Add Bill</button>
+                    <button className="btn-primary" disabled={busy} onClick={handleAdd}>Add Bill</button>
                   </div>
                 </div>
               </motion.div>
@@ -251,7 +275,7 @@ export default function Bills() {
             <div className="empty-state-card">
               <div className="empty-emoji">📋</div>
               <h3>No bills tracked yet</h3>
-              <p>Tap + above to add your first bill or recurring payment</p>
+              <p>Tap + above to add your first bill</p>
             </div>
           )}
 
@@ -264,7 +288,7 @@ export default function Bills() {
             const isPaid = bill.status === 'paid'
             return (
               <motion.div key={bill.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04 }}>
+                transition={{ delay: Math.min(i,5) * 0.04 }}>
                 <div className="info-row" style={{ ...urgencyStyle, borderRadius: 14, marginBottom: 6, paddingLeft: 12 }}>
                   <div className={`info-icon ${urgency === 'overdue' ? 'red' : urgency === 'due-now' ? 'gold' : 'green'}`}>{cfg.icon}</div>
                   <div className="info-body">
@@ -277,7 +301,7 @@ export default function Bills() {
                       </span>
                       {bill.due_date && !isPaid && (
                         <span style={{ color: 'var(--text3)', fontSize: 11 }}>
-                          · {new Date(bill.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          · {new Date(bill.due_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short',timeZone:'Asia/Kolkata' })}
                         </span>
                       )}
                       {bill.auto_debit && (
@@ -297,13 +321,13 @@ export default function Bills() {
                     </span>
                     <div style={{ display: 'flex', gap: 4 }}>
                       {!isPaid && (
-                        <button className="pill-btn active" onClick={() => handleMarkPaid(bill)}
-                          style={{ padding: '3px 10px', fontSize: 10, minHeight: 'auto' }}>
-                          {urgency === 'overdue' ? 'Pay Now' : 'Mark Paid'}
+                        <button className="pill-btn active" disabled={busy} onClick={() => handleMarkPaid(bill)}
+                          style={{ padding: '3px 10px', fontSize: 10, minHeight: 40 }}>
+                          {tracked(bill)?'Review':'Mark Paid'}
                         </button>
                       )}
-                      <button className="btn-ghost" onClick={() => handleDelete(bill)}
-                        style={{ minHeight: 'auto', padding: 4 }}>
+                      <button className="btn-ghost" disabled={busy} aria-label="Delete bill" onClick={() => handleDelete(bill)}
+                        style={{ minHeight: 40, padding: 4 }}>
                         <Trash2 size={13} />
                       </button>
                     </div>

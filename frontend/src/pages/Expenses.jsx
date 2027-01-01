@@ -1,5 +1,7 @@
+import {possibleDuplicate} from '../lib/renewals'
+import './MoneyEntry.css'
 import {photoJPEG} from '../lib/photo'
-import {tr} from '../lib/i18n'
+import {tr,getLang} from '../lib/i18n'
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate, ledgerMonth, ledgerLabel } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
@@ -8,7 +10,7 @@ import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { formatINR, getCategoryIcon } from '../lib/utils'
 import { useToast } from '../components/Toast'
-import { Plus, TrendingDown, TrendingUp, Trash2, Camera, X, Check, Sparkles, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, TrendingDown, TrendingUp, Trash2, Camera, X, Check, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 
 const CATEGORIES = ['🍔 Food', '🚗 Transport', '🛍️ Shopping', '📱 Bills', '💊 Health', '🎬 Entertainment', '📚 Education', '💳 Other']
 const INCOME_CATS = ['💼 Salary', '🏦 Investment', '💸 Freelance', '🎁 Gift', '📱 Cashback', '💳 Other']
@@ -48,6 +50,13 @@ export default function Expenses() {
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)
   const [offset, setOffset] = useState(0)
+  const [day,setDay]=useState(()=>ledgerDate(new Date()))
+  useEffect(()=>{
+    const tick=()=>setDay(ledgerDate(new Date()))
+    const timer=setInterval(tick,30000)
+    window.addEventListener('focus',tick)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',tick)}
+  },[])
   const period = offset === 0 ? new Date() : ledgerMonth(offset)
   const monthLabel = period.toLocaleDateString('en-IN', {month:'short', year:'numeric', timeZone:'Asia/Kolkata'})
   const requestId = useRef(0)
@@ -70,11 +79,11 @@ export default function Expenses() {
   })
   const [note, setNote] = useState('')
   const [ocrLoading, setOcrLoading] = useState(false)
-  const [ocrResult, setOcrResult] = useState(null)
+  const [origin, setOrigin] = useState('')
   const fileRef = useRef(null)
   const [showSMS, setShowSMS] = useState(false)
   const [smsText, setSmsText] = useState('')
-  const [smsResult, setSmsResult] = useState(null)
+  const ta=getLang()==='ta'
   const [subscriptions, setSubscriptions] = useState([])
 
   const load = async () => {
@@ -98,7 +107,7 @@ export default function Expenses() {
     }
     setLoading(false)
   }
-  useEffect(() => { if (phone) load(); return () => { requestId.current++ } }, [phone, offset])
+  useEffect(() => { if (phone) load(); return () => { requestId.current++ } }, [phone, offset, day])
 
   const pending = useRef(new Map())
   async function saveEntry(kind, value, group, memo) {
@@ -110,14 +119,30 @@ export default function Expenses() {
     return row
   }
 
+  function discardDraft(){
+    if(showAdd&&(amount||note)&&!window.confirm(ta?'பதிவை நீக்கவா?':'Discard this unsaved draft?'))return false
+    setAmount('');setNote('');setOrigin('');setCategory(CATEGORIES[0]);setType('expense');setShowAdd(false)
+    return true
+  }
+  function reviewDraft(source,income,value,group,memo){
+    setOrigin(source)
+    setType(income?'income':'expense')
+    setAmount(String(value))
+    const options=income?INCOME_CATS:CATEGORIES
+    setCategory(options.includes(group)?group:options.at(-1))
+    setNote(String(memo||'').trim().slice(0,160))
+    setShowSMS(false);setSmsText('');setShowOCR(false);setShowAdd(true)
+  }
   const submit = async () => {
     if (lock.current || !validAmount(amount)) return
+    const match=possibleDuplicate(txns,type,amount,category,note,ledgerDate(new Date()))
+    if(match&&!window.confirm((ta?'இதே தொகை இன்று பதிவாகியுள்ளது. மீண்டும் சேர்க்கவா?':'Possible duplicate today. Add another entry?')+'\n'+formatINR(match.amount)+' · '+txnName(match)))return
     lock.current = true
     setSaving(true)
     try {
     const ok = await saveEntry(type, amount, category, note)
     if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
-    setAmount(''); setNote(''); setShowAdd(false)
+    setAmount(''); setNote(''); setOrigin(''); setShowAdd(false)
     nav('/expenses', {replace:true, state:null})
     toast.show(type === 'expense' ? 'Expense added!' : 'Income recorded!', 'success'); await load()
     } finally { lock.current = false; setSaving(false) }
@@ -128,28 +153,17 @@ export default function Expenses() {
     setOcrLoading(true); setShowOCR(true)
     try {
       e.target.value=''
-      setOcrResult(null)
       const base64=await photoJPEG(file)
-      const resp = await viyaFetch(`/api/chat?action=ocr_bill`, { method: 'POST', headers: sessionHeaders(), body: JSON.stringify({ image: base64, phone }) })
-      const parsed = await resp.json()
-      if (parsed.error) { toast.show('Could not read bill. Try clearer image.', 'warning'); setShowOCR(false) }
-      else if (parsed.amount) { setOcrResult({ amount: parsed.amount, type: parsed.type || 'expense', category: CAT_MAP[parsed.category] || '💳 Other', description: parsed.description || parsed.merchant || '', merchant: parsed.merchant || '' }) }
-      else { toast.show('Could not detect amount.', 'warning'); setShowOCR(false) }
-    } catch { toast.show('OCR failed. Add manually.', 'error'); setShowOCR(false) }
-    setOcrLoading(false)
-  }
-
-  const confirmOCR = async () => {
-    if (lock.current) return
-    lock.current = true
-    setSaving(true)
-    try {
-    if (!ocrResult || !validAmount(ocrResult.amount)) return toast.show('Check the receipt amount','warning')
-    const ok = await saveEntry(ocrResult.type, ocrResult.amount, ocrResult.category, ocrResult.description)
-    if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
-    toast.show(`₹${ocrResult.amount} added from bill!`, 'success')
-    setOcrResult(null); setShowOCR(false); load()
-    } finally { lock.current = false; setSaving(false) }
+      const controller=new AbortController()
+      const timer=setTimeout(()=>controller.abort(),25000)
+      try{
+        const resp=await viyaFetch('/api/chat?action=ocr_bill',{method:'POST',headers:sessionHeaders(),signal:controller.signal,body:JSON.stringify({image:base64,phone})})
+        const parsed=await resp.json()
+        if(!resp.ok||parsed.error||!validAmount(parsed.amount))throw Error()
+        reviewDraft('Receipt',parsed.type==='income',parsed.amount,CAT_MAP[parsed.category],parsed.merchant||parsed.description)
+      }finally{clearTimeout(timer)}
+    }catch{toast.show('Could not read the receipt. Try a clearer photo or add manually.','error')}
+    finally{setShowOCR(false);setOcrLoading(false)}
   }
 
   const removeTxn = async (id) => {
@@ -180,22 +194,14 @@ export default function Expenses() {
     return { amount: amt, category: cat, merchant: mm ? mm[1].trim().split(/\s+/).slice(0,3).join(' ') : '', isIncome: /\b(?:credited|received|deposited|refunded)\b/i.test(l) }
   }
 
-  const handleSMSParse = () => { const r = parseBankSMS(smsText); r ? setSmsResult(r) : toast.show('Could not parse. Try a bank debit SMS.', 'error') }
-  const confirmSMS = async () => {
-    if (lock.current) return
-    lock.current = true
-    setSaving(true)
-    try {
-    if (!smsResult) return
-    const ok = await saveEntry(smsResult.isIncome ? 'income' : 'expense', smsResult.amount, smsResult.isIncome ? '🏦 Bank Transfer' : smsResult.category, smsResult.merchant)
-    if (!ok) { toast.show('Could not save — check your connection and try again', 'error'); return }
-    toast.show(`₹${smsResult.amount} auto-detected from SMS!`, 'success')
-    setSmsResult(null); setShowSMS(false); setSmsText(''); load()
-    } finally { lock.current = false; setSaving(false) }
+  function handleSMSParse(){
+    const r=parseBankSMS(smsText)
+    if(!r||!validAmount(r.amount))return toast.show('Check the amount and transaction status.','error')
+    reviewDraft('SMS',r.isIncome,r.amount,r.category,r.merchant)
   }
 
   const { expense: totalExp, income: totalInc, todaySpent: todayExp } = totals(txns, period)
-  const dailyBudget = Number(user?.daily_budget) || 1000
+  const dailyBudget = validAmount(user?.daily_budget)?Number(user.daily_budget):null
   const moneyLeft = Math.round((dailyBudget - todayExp) * 100) / 100
   const animatedMoneyLeft = moneyLeft.toLocaleString('en-IN')
   const animatedExpense = totalExp.toLocaleString('en-IN')
@@ -210,7 +216,7 @@ export default function Expenses() {
   }
 
   return (
-    <div className="page">
+    <div className="page money-entry">
       <input type="file" ref={fileRef} accept="image/*" capture="environment" className="sr-hidden" onChange={handleImageUpload} />
 
       <div className="page-header">
@@ -218,14 +224,15 @@ export default function Expenses() {
           <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>{tr("Money")}</h2>
         </div>
-        {offset === 0 && <div className="flex gap-2">
-          <button className="btn-secondary btn-sm ripple" onClick={() => fileRef.current?.click()}><Camera size={15}/> Scan</button>
-          <button className="btn-secondary btn-sm ripple" onClick={() => setShowSMS(!showSMS)}>📱 SMS</button>
-          <button className="btn-primary btn-sm-primary" onClick={() => setShowAdd(!showAdd)}><Plus size={16}/> {tr("Add")}</button>
-        </div>}
+        {offset===0&&!showAdd&&!showOCR&&!showSMS&&<button className="btn-primary btn-sm-primary" onClick={()=>setShowAdd(true)}><Plus size={16}/> {tr("Add")}</button>}
       </div>
+      {offset===0&&!showAdd&&!showSMS&&!showOCR&&<div className="entry-tools">
+        <button onClick={()=>fileRef.current?.click()}><Camera size={16}/>{ta?'ரசீது':'Scan'}</button>
+        <button onClick={()=>setShowSMS(true)}>SMS</button>
+        <button onClick={()=>nav('/subscriptions')}>{ta?'சந்தாக்கள்':'Renewals'} ↗</button>
+      </div>}
       <div className="flex items-center" style={{justifyContent:'space-between', marginBottom:12}}>
-        <button className="btn-secondary btn-sm" aria-label="Previous month" disabled={saving || ocrLoading} onClick={() => {setOffset(o=>o-1);setShowSMS(false);setShowOCR(false);setShowAdd(false)}}><ChevronLeft size={18}/></button>
+        <button className="btn-secondary btn-sm" aria-label="Previous month" disabled={saving || ocrLoading || showAdd || showSMS} onClick={() => {setOffset(o=>o-1);setShowSMS(false);setShowOCR(false);setShowAdd(false)}}><ChevronLeft size={18}/></button>
         <strong aria-live="polite">{monthLabel} · IST</strong>
         <button className="btn-secondary btn-sm" aria-label="Next month" disabled={offset===0} onClick={() => setOffset(o=>Math.min(0,o+1))}><ChevronRight size={18}/></button>
       </div>
@@ -245,7 +252,8 @@ export default function Expenses() {
             <strong>{txns.length} {txns.length === 1 ? 'entry' : 'entries'}</strong>
             <button className="btn-secondary btn-sm" disabled={!txns.length} onClick={exportCSV}>Export CSV</button>
           </div>
-          {offset === 0 && <div className="money-left-card">
+          {offset===0&&dailyBudget===null&&<button className="btn-secondary mb-16" onClick={()=>nav('/budget')}>{tr('Spent')} {formatINR(todayExp)} · {tr('Daily Budget')} →</button>}
+          {offset === 0 && dailyBudget!==null && <div className="money-left-card">
             <div className="section-label">{tr("MONEY LEFT TODAY")}</div>
             <div className="stat-value num-42" style={{ color: moneyLeft >= 0 ? 'var(--primary)' : 'var(--expense)' }}>₹{animatedMoneyLeft}</div>
             {moneyLeft < 0 && <div className="text-error body-s" style={{ fontWeight: 700, marginTop: 4 }}>⚠️ Over budget by ₹{Math.abs(moneyLeft)}</div>}
@@ -270,61 +278,17 @@ export default function Expenses() {
             </div>
           </div>}
 
-          {showOCR && (
-            <div className="entry-form mb-16" style={{ borderColor: 'var(--violet)' }}>
-              {ocrLoading ? (
-                <div className="text-center" style={{ padding: 20 }}>
-                  <div style={{ fontSize: 32, marginBottom: 8 }}>🔍</div>
-                  <div className="form-title">Scanning bill...</div>
-                  <div className="form-subtitle">AI is reading your receipt</div>
-                </div>
-              ) : ocrResult ? (
-                <>
-                  <div className="flex items-center gap-2 mb-14"><Sparkles size={18} color="var(--violet)"/><span className="form-title">Bill Detected!</span></div>
-                  <div className="info-row info-row-vertical">
-                    <div className="info-pair"><span className="body-s text-tertiary">{tr("Amount")}</span>
-                      <input type="number" value={ocrResult.amount} onChange={e => setOcrResult({...ocrResult, amount: Number(e.target.value)})} className="form-input" style={{ background:'none', border:'none', fontSize:20, fontWeight:800, textAlign:'right', width:120, padding:0 }} />
-                    </div>
-                    <div className="info-pair"><span className="body-s text-tertiary">Type</span>
-                      <div className="flex gap-1">{['expense','income'].map(t => <button key={t} onClick={() => setOcrResult({...ocrResult, type: t})} className={`pill-btn ${ocrResult.type === t ? 'active' : ''}`}>{t}</button>)}</div>
-                    </div>
-                    <div className="info-pair"><span className="body-s text-tertiary">{tr("Category")}</span><span style={{ fontWeight: 700 }}>{ocrResult.category}</span></div>
-                    {ocrResult.description && <div className="info-pair"><span className="body-s text-tertiary">Description</span><span className="body-s text-secondary">{ocrResult.description}</span></div>}
-                  </div>
-                  <div className="form-actions">
-                    <button className="btn-secondary" onClick={() => { setShowOCR(false); setOcrResult(null) }}><X size={14}/> {tr("Cancel")}</button>
-                    <button className="btn-primary" style={{ flex: 2 }} onClick={confirmOCR}><Check size={16}/> {tr("Confirm")}</button>
-                  </div>
-                </>
-              ) : null}
+          {showOCR&&<div role="status" className="card">{ta?'ரசீதைப் படிக்கிறோம்…':'Reading receipt…'}</div>}
+          {showSMS&&<div className="entry-form mb-16">
+            <label>{ta?'வங்கி குறுஞ்செய்தி':'Paste bank SMS'}
+              <textarea className="form-input" maxLength={2000} placeholder="INR 450 debited to SWIGGY" value={smsText} onChange={e=>setSmsText(e.target.value)}/>
+            </label>
+            <small>{ta?'OTP சேர்க்க வேண்டாம்.':'Leave out OTPs. Check the draft before saving.'}</small>
+            <div className="form-actions">
+              <button className="btn-secondary" onClick={()=>{setShowSMS(false);setSmsText('')}}><X size={14}/>{tr('Cancel')}</button>
+              <button className="btn-primary" onClick={handleSMSParse} disabled={!smsText.trim()}>{ta?'சரிபார்':'Review SMS'}</button>
             </div>
-          )}
-
-          {showSMS && (
-            <div className="entry-form mb-16" style={{ borderColor: 'var(--cyan)' }}>
-              <div className="flex items-center gap-2 mb-12">
-                <span style={{ fontSize: 20 }}>📱</span>
-                <div><div className="form-title">Paste Bank SMS</div><div className="form-subtitle">Auto-detect amount & category</div></div>
-              </div>
-              <textarea value={smsText} onChange={e => {setSmsText(e.target.value);setSmsResult(null)}}
-                placeholder={'Paste bank SMS here, e.g.:\nINR 450.00 debited from A/c XX1234 to SWIGGY'}
-                className="form-input" style={{ minHeight: 80, resize: 'vertical', fontFamily: 'monospace' }}/>
-              {smsResult && (
-                <div className="info-row info-row-vertical mt-4 mb-4">
-                  <div className="info-pair"><span className="body-s text-tertiary">Detected</span>
-                    <span className="stat-value" style={{ fontSize: 18, color: smsResult.isIncome ? 'var(--primary)' : 'var(--cosmos-400)' }}>{smsResult.isIncome ? '+' : '-'}₹{smsResult.amount}</span></div>
-                  <div className="info-pair"><span className="body-s text-tertiary">{tr("Category")}</span><span style={{ fontWeight: 700 }}>{smsResult.category}</span></div>
-                  {smsResult.merchant && <div className="info-pair"><span className="body-s text-tertiary">Merchant</span><span className="body-s text-secondary">{smsResult.merchant}</span></div>}
-                </div>
-              )}
-              <div className="form-actions mt-2">
-                <button className="btn-secondary" onClick={() => { setShowSMS(false); setSmsText(''); setSmsResult(null) }}><X size={14}/> {tr("Cancel")}</button>
-                {!smsResult
-                  ? <button className="btn-primary" style={{ flex: 2 }} onClick={handleSMSParse} disabled={!smsText.trim()}>🔍 Parse SMS</button>
-                  : <button className="btn-primary" style={{ flex: 2 }} onClick={confirmSMS}><Check size={14}/> {tr("Confirm")}</button>}
-              </div>
-            </div>
-          )}
+          </div>}
 
           {subscriptions.length > 0 && !showAdd && !showSMS && !showOCR && (
             <div className="home-section">
@@ -343,13 +307,14 @@ export default function Expenses() {
           )}
 
           {showAdd && (
-            <div className="entry-form mb-20">
+            <fieldset className="entry-form mb-20" disabled={saving}>
+              {origin&&<p role="status">{origin} · {ta?'தொகை, வகை, பெயர் சரிபார்க்கவும்.':'Check amount, category and name. Nothing saved yet.'}</p>}
               <div className="type-tabs">
                 <button className={`type-tab${type === 'expense' ? ' active expense' : ''}`} onClick={() => { setType('expense'); setCategory(CATEGORIES[0]) }}><TrendingDown size={16} /> {tr("Expense")}</button>
                 <button className={`type-tab${type === 'income' ? ' active income' : ''}`} onClick={() => { setType('income'); setCategory(INCOME_CATS[0]) }}><TrendingUp size={16} /> {tr("Income")}</button>
               </div>
               <div className="form-group"><label>Amount (₹)</label>
-                <input className="form-input big-input" type="number" placeholder="0" value={amount} onChange={e => setAmount(e.target.value)} autoFocus />
+                <input className="form-input big-input" aria-label="Amount" inputMode="decimal" type="number" step="0.01" min="0.01" placeholder="0" value={amount} onChange={e => setAmount(e.target.value)} autoFocus />
                 <div className="pill-bar" style={{ marginTop: 8 }}>
                   {QUICK_AMOUNTS.map(a => (
                     <button key={a} className={`pill-btn${amount === String(a) ? ' active' : ''}`} onClick={() => setAmount(String(a))}>₹{a}</button>
@@ -364,15 +329,15 @@ export default function Expenses() {
                 </div>
               </div>
               <div className="form-group"><label>{tr("Note (optional)")}</label>
-                <input className="form-input" placeholder="What was this for?" value={note} onChange={e => setNote(e.target.value)} />
+                <input className="form-input" maxLength={160} placeholder="What was this for?" value={note} onChange={e => setNote(e.target.value)} />
               </div>
               <div className="form-actions">
-                <button className="btn-secondary" onClick={() => setShowAdd(false)}>{tr("Cancel")}</button>
+                <button className="btn-secondary" onClick={discardDraft}>{tr("Cancel")}</button>
                 <button className="btn-primary" style={{ flex: 2 }} onClick={submit} disabled={saving || !validAmount(amount)}>
-                  <Check size={16} /> {type === 'expense' ? 'Add Expense' : 'Add Income'}
+                  <Check size={16} /> {type === 'expense' ? tr('Add Expense') : tr('Add Income')}
                 </button>
               </div>
-            </div>
+            </fieldset>
           )}
 
           {txns.length === 0 ? (
@@ -390,7 +355,7 @@ export default function Expenses() {
               </div>
               <div className="flex items-center gap-2">
                 <div className={`txn-amount ${t.type}`}>{t.type === 'income' ? '+' : '-'}₹{Number(t.amount)}</div>
-                <button aria-label="Delete transaction" className="btn-ghost delete-ghost" onClick={() => removeTxn(t.id)}><Trash2 size={14} /></button>
+                <button disabled={saving} aria-label="Delete transaction" className="btn-ghost delete-ghost" onClick={() => removeTxn(t.id)}><Trash2 size={14} /></button>
               </div>
             </div>
           ))}

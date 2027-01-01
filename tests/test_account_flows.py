@@ -14,6 +14,25 @@ PHONE = "9112345678"
 
 
 class AccountTests(unittest.TestCase):
+    def test_bill_validation_and_guarded_update(self):
+        def post(**fields):
+            return _account.scoped_request(PHONE, dict(op="POST",table="bills_and_dues",data=fields))[3]
+        for amount in (-1, 0, "2.333", "nan"):
+            with self.assertRaises(ValueError):
+                post(amount=amount, name="Internet")
+        for invalid in (dict(name=" "),dict(due_date="2027-02-29"),dict(frequency="sometimes")):
+            with self.assertRaises(ValueError):
+                post(**dict({"name":"Internet","amount":1},**invalid))
+        bill=post(name=" Internet ", amount="42.25", due_date=None)
+        self.assertEqual((bill["name"],bill["frequency"],bill["phone"]), ("Internet","once",PHONE))
+        payload=dict(op="PATCH",table="bills_and_dues",params="id=eq.demo&status=eq.pending&due_date=eq.2027-01-31",
+                     data=dict(status="pending",due_date="2027-02-28"))
+        filters=dict(_account.scoped_request(PHONE,payload)[2])
+        self.assertEqual(filters["due_date"],"eq.2027-01-31")
+        self.assertEqual(filters["phone"],f"in.({PHONE},91{PHONE})")
+        with self.assertRaises(ValueError):
+            _account.scoped_request(PHONE,dict(payload,params="status=eq.pending"))
+
     def test_connections_and_batch(self):
         data={"member_phone":"9000000001","relation":"Family","status":"accepted"}
         body=dict(op="POST",table="family_connections",data=data)

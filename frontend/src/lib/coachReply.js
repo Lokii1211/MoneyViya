@@ -1,3 +1,5 @@
+import {renewalQuestion,renewalSummary} from './renewals'
+import {ledgerDate} from './account'
 import {dayPlan} from './digest'
 import {categoryIntent,reportIntent,periodReport} from './periods'
 import {getLang} from './i18n'
@@ -22,6 +24,16 @@ async function extract(text,draft){
 }
 
 export async function coachReply(text,phone,user){
+  if(renewalQuestion(text)){
+    const ta=getLang()==='ta'
+    const s=renewalSummary(await api.billLedger(phone),ledgerDate(new Date()))
+    const lines=s.active.length?[(ta?'அடுத்த 7 நாட்கள் ':'Next 7 days ')+formatINR(s.soon),
+      (ta?'தாமதம் ':'Overdue ')+formatINR(s.late),
+      (ta?'மாத சராசரி ':'Monthly average ')+formatINR(s.month),
+      (ta?'வருட மதிப்பீடு ':'Annual estimate ')+formatINR(s.year)]:[ta?'சந்தாக்கள் இன்னும் இல்லை.':'No renewals tracked yet.']
+    for(const b of s.active.slice(0,5))lines.push(String(b.name).replace(/[\n\r*]/g,' ')+' · '+formatINR(b.amount)+' · '+(b.due_date||'—'))
+    return {reply:lines.join('\n'),renewals:true}
+  }
   if(/^(give me my morning briefing|daily brief|morning brief|today's plan|innaiku plan|இன்றைய திட்டம்)[.!? ]*$/i.test(text)){
     const d=dayPlan(await api.home())
     const ta=getLang()==='ta'

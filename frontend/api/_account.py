@@ -1,4 +1,5 @@
 """Server-owned account scope for the web client. No arbitrary REST passthrough."""
+from datetime import date
 import json
 import hashlib
 from urllib.error import HTTPError
@@ -82,6 +83,24 @@ def scoped_request(phone, payload):
                 raise ValueError()
         if op=="POST" and (float(data.get("target_amount",0))<=0 or not str(data.get("name","")).strip()):
             raise ValueError()
+    if table == "bills_and_dues" and op in ("POST", "PATCH"):
+        if op == "POST" or "amount" in data:
+            price = str(data.get("amount", ""))
+            if not re.fullmatch(r"[0-9]{1,10}(\.[0-9]{1,2})?", price) or float(price) <= 0:
+                raise ValueError()
+        if op == "POST" or "name" in data:
+            name = data.get("name")
+            if not isinstance(name, str) or not 1 <= len(name.strip()) <= 120:
+                raise ValueError()
+            data["name"] = name.strip()
+        if data.get("due_date") is not None:
+            day = data["due_date"]
+            if not isinstance(day, str) or date.fromisoformat(day).isoformat() != day:
+                raise ValueError()
+        if "frequency" in data and data["frequency"] not in ("once", "weekly", "monthly", "yearly"):
+            raise ValueError()
+        if op == "POST" and "frequency" not in data and data.get("bill_type") != "subscription":
+            data["frequency"] = "once"
     if table == "transactions" and op == "PATCH":
         raise ValueError()
     if table == "users" and "daily_budget" in data:
