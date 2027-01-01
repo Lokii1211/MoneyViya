@@ -1,4 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import {tr} from '../lib/i18n'
+import {validLog,logCoverage} from '../lib/checkin'
+import {ledgerDate} from '../lib/account'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
@@ -66,8 +69,11 @@ function LogModal({ title, icon, onClose, children }) {
 
 /* ── 7-day sparkline bar ── */
 function WeekBar({ history, field, color, max }) {
-  const last7 = history.slice(0, 7).reverse()
-  const days = ['M','T','W','T','F','S','S']
+  const last7=Array.from({length:7},(_,i)=>{
+    const day=ledgerDate(new Date(Date.now()-(6-i)*86400000))
+    return history.find(h=>h.log_date===day)||{log_date:day}
+  })
+  const days = last7.map(h=>new Date(h.log_date+'T12:00:00Z').toLocaleDateString('en-IN',{weekday:'narrow',timeZone:'UTC'}))
   return (
     <div className="hl-week-bar">
       {last7.map((h, i) => {
@@ -91,7 +97,7 @@ export default function Health() {
   const nav = useNavigate()
   const toast = useToast()
   const [tab, setTab] = useState('today')
-  const [data, setData] = useState({ steps:0, water_glasses:0, sleep_hours:0, calories:0, weight:0, heart_rate:0, mood:null, health_score:50 })
+  const [data, setData] = useState({ steps:0, water_glasses:0, sleep_hours:0, calories:0, weight:0, heart_rate:0, mood:null, health_score:0 })
   const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
 
@@ -119,52 +125,24 @@ export default function Health() {
   useEffect(() => { loadData() }, [loadData])
 
   /* ── Log helpers ── */
-  const logField = async (field, value, label) => {
-    const updated = { ...data, [field]: value }
-    setData(updated)
-    setModal(null)
-    try {
-      const ok = await api.upsertHealthLog(phone, { [field]: value })
-      if (!ok) { toast.show('Save failed', 'error'); return }
-      // Recalculate health score
-      const score = calcScore({ ...data, [field]: value })
-      await api.upsertHealthLog(phone, { health_score: score })
-      setData(d => ({ ...d, health_score: score }))
-      toast.show(`✅ ${label} logged!`, 'success')
-      loadData()
-    } catch { toast.show('Save failed', 'error') }
+  const saving=useRef(false)
+  const logField = async (field,value,label) => {
+    if(saving.current)return
+    if(!validLog(field,value))return toast.show('Check this value before saving.','error')
+    saving.current=true
+    try{
+      const row=await api.upsertHealthLog(phone,{[field]:value})
+      if(!row?.id)throw Error()
+      setData(row)
+      setHistory(prev=>[row,...prev.filter(h=>h.log_date!==row.log_date)])
+      setModal(null)
+      toast.show(label+' logged','success')
+    }catch{toast.show('Save failed. Check your connection.','error')}
+    finally{saving.current=false}
   }
-
-  const addWater = async () => {
-    const next = (data.water_glasses || 0) + 1
-    setData(d => ({ ...d, water_glasses: next }))
-    try {
-      const ok = await api.upsertHealthLog(phone, { water_glasses: next })
-      if (!ok) { toast.show('Save failed', 'error'); return }
-      toast.show(`💧 +1 glass (${next} total)`, 'success')
-    } catch { toast.show('Save failed', 'error') }
-  }
-
-  const saveMood = async (m) => {
-    setData(d => ({ ...d, mood: m.value }))
-    try {
-      const ok = await api.upsertHealthLog(phone, { mood: m.value })
-      if (!ok) { toast.show('Save failed', 'error'); return }
-      toast.show(`${m.emoji} Mood logged: ${m.label}`, 'success')
-    } catch { toast.show('Save failed', 'error') }
-  }
-
-  function calcScore(d) {
-    let s = 0
-    if (d.steps >= 10000) s += 25; else if (d.steps >= 5000) s += 12
-    if (d.water_glasses >= 8) s += 20; else if (d.water_glasses >= 4) s += 10
-    if (d.sleep_hours >= 7 && d.sleep_hours <= 9) s += 25; else if (d.sleep_hours >= 6) s += 12
-    if (d.calories >= 1500 && d.calories <= 2200) s += 20; else if (d.calories > 0) s += 10
-    if (d.mood === 'great') s += 10; else if (d.mood === 'good') s += 7; else if (d.mood) s += 3
-    return Math.min(s, 100)
-  }
-
-  const score = data.health_score || calcScore(data)
+  const addWater=()=>logField('water_glasses',Number(data.water_glasses||0)+1,'Water')
+  const saveMood=m=>logField('mood',m.value,m.label)
+  const score=logCoverage(data)
   const steps = data.steps || 0
   const water = data.water_glasses || 0
   const sleep = data.sleep_hours || 0
@@ -172,17 +150,17 @@ export default function Health() {
   const weight = data.weight || 0
 
   const metrics = [
-    { key:'steps',    icon:'🏃', label:'Steps',    value:steps,    unit:'steps',  target:GOALS.steps,    color:'#FF7062', onLog:() => setModal('steps') },
-    { key:'sleep',    icon:'😴', label:'Sleep',    value:sleep,    unit:'hrs',    target:GOALS.sleep,    color:'#7C6AF9', onLog:() => setModal('sleep') },
-    { key:'calories', icon:'🔥', label:'Calories', value:calories, unit:'kcal',   target:GOALS.calories, color:'#FF9500', onLog:() => setModal('calories') },
-    { key:'water',    icon:'💧', label:'Water',    value:water,    unit:'glasses',target:GOALS.water,    color:'#38bdf8', onLog:addWater },
+    { key:'steps',    icon:'🏃', label:tr("Steps"),    value:steps,    unit:'steps',  target:GOALS.steps,    color:'#FF7062', onLog:() => setModal('steps') },
+    { key:'sleep',    icon:'😴', label:tr("Sleep"),    value:sleep,    unit:'hrs',    target:GOALS.sleep,    color:'#7C6AF9', onLog:() => setModal('sleep') },
+    { key:'calories', icon:'🔥', label:tr("Calories"), value:calories, unit:'kcal',   target:GOALS.calories, color:'#FF9500', onLog:() => setModal('calories') },
+    { key:'water',    icon:'💧', label:tr("Water"),    value:water,    unit:'glasses',target:GOALS.water,    color:'#38bdf8', onLog:addWater },
   ]
 
   const tabs = [
-    { id:'today',   label:'Today' },
-    { id:'history', label:'History' },
-    { id:'weight',  label:'Weight' },
-    { id:'mood',    label:'Mood' },
+    { id:'today',   label:tr("Today") },
+    { id:'history', label:tr("History") },
+    { id:'weight',  label:tr("Weight") },
+    { id:'mood',    label:tr("Mood") },
   ]
 
   return (
@@ -281,13 +259,13 @@ export default function Health() {
         <div className="header-left">
           <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
           <div>
-            <h2>Health</h2>
+            <h2>{tr("Health")}</h2>
             <p className="body-s text-secondary">Your daily wellness log</p>
           </div>
         </div>
-        <button className="hl-score-badge" style={{ background: score >= 70 ? 'rgba(0,229,176,0.15)' : score >= 40 ? 'rgba(255,149,0,0.15)' : 'rgba(255,112,98,0.15)', color: score >= 70 ? '#00E5B0' : score >= 40 ? '#FF9500' : '#FF7062' }}>
+        <span className="hl-score-badge" style={{ background: score >= 70 ? 'rgba(0,229,176,0.15)' : score >= 40 ? 'rgba(255,149,0,0.15)' : 'rgba(255,112,98,0.15)', color: score >= 70 ? '#00E5B0' : score >= 40 ? '#FF9500' : '#FF7062' }}>
           {score} score
-        </button>
+        </span>
       </div>
 
       {/* Tab bar */}
@@ -314,13 +292,13 @@ export default function Health() {
               <div className="hl-hero">
                 <Ring value={score} max={100} size={110} stroke={9} color={score>=70?'#00E5B0':score>=40?'#FF9500':'#FF7062'}>
                   <span style={{fontSize:26,fontWeight:800,color:'#fff'}}>{score}</span>
-                  <span style={{fontSize:10,color:'rgba(255,255,255,0.6)',letterSpacing:1}}>SCORE</span>
+                  <span style={{fontSize:10,color:'rgba(255,255,255,0.6)',letterSpacing:1}}>LOGGED %</span>
                 </Ring>
                 <div className="hl-hero-right">
                   <div className="hl-hero-label">
-                    {score>=80?'Excellent! 🏆':score>=60?'Good Shape 💪':score>=40?'Keep Going 🌱':'Needs Attention ⚠️'}
+                    {score/20} / 5 daily logs
                   </div>
-                  <div className="hl-hero-sub">Log all 4 metrics to improve your score</div>
+                  <div className="hl-hero-sub">Steps, water, sleep, calories and mood</div>
                   <div className="hl-hero-vitals">
                     {data.heart_rate > 0 && <span className="hl-vital"><Heart size={11} color="#FF7062"/> {data.heart_rate} bpm</span>}
                     {weight > 0 && <span className="hl-vital"><Scale size={11} color="#7C6AF9"/> {weight} kg</span>}
@@ -364,10 +342,10 @@ export default function Health() {
               {/* Quick log row */}
               <div className="hl-quick-row">
                 {[
-                  { emoji:'🏃', label:'Steps',    action:() => setModal('steps') },
-                  { emoji:'😴', label:'Sleep',    action:() => setModal('sleep') },
-                  { emoji:'🔥', label:'Calories', action:() => setModal('calories') },
-                  { emoji:'⚖️', label:'Weight',   action:() => setModal('weight') },
+                  { emoji:'🏃', label:tr("Steps"),    action:() => setModal('steps') },
+                  { emoji:'😴', label:tr("Sleep"),    action:() => setModal('sleep') },
+                  { emoji:'🔥', label:tr("Calories"), action:() => setModal('calories') },
+                  { emoji:'⚖️', label:tr("Weight"),   action:() => setModal('weight') },
                 ].map((a,i) => (
                   <button key={i} className="hl-quick-btn" onClick={a.action}>
                     <span className="hl-quick-emoji">{a.emoji}</span>

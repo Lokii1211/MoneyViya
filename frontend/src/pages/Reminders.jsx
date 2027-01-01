@@ -1,3 +1,7 @@
+import {tr} from '../lib/i18n'
+import {dueOn,nextReminder} from '../lib/checkin'
+import {homeSummary} from '../lib/rhythm'
+import {useToast} from '../components/Toast'
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -13,7 +17,7 @@ import {
 
 const PRESETS = [
   { icon: '💸', title: 'Track Daily Expenses',  desc: 'Log your spending before bed',             freq: 'daily',   time: '21:30' },
-  { icon: '💧', title: 'Drink Water',            desc: '8 glasses a day keeps the doctor away',    freq: 'daily',   time: '08:00' },
+  { icon: '💧', title: 'Drink Water',            desc: 'Take a short water break',    freq: 'daily',   time: '08:00' },
   { icon: '📊', title: 'Weekly Finance Review',  desc: 'Check your spending & goals every week',   freq: 'weekly',  time: '10:00', weekday: 'Sunday' },
   { icon: '💳', title: 'Pay Credit Card',        desc: "Don't miss payment deadlines",             freq: 'monthly', time: '09:00', month_date: 1 },
   { icon: '🎯', title: 'Goal Check-in',          desc: 'Review your savings progress',             freq: 'weekly',  time: '18:00', weekday: 'Friday' },
@@ -58,16 +62,8 @@ function fmtDate(iso) {
 }
 
 function nextFire(r) {
-  if (r.freq === 'once' && r.fire_date) return `on ${fmtDate(r.fire_date)}`
-  const [h, m] = (r.time || '09:00').split(':').map(Number)
-  const now = new Date(), t = new Date()
-  t.setHours(h, m, 0, 0)
-  if (t <= now) t.setDate(t.getDate() + 1)
-  const diff = (t - now) / 1000
-  if (diff < 60)    return 'any moment'
-  if (diff < 3600)  return `in ${Math.round(diff / 60)}m`
-  if (diff < 86400) return `in ${Math.round(diff / 3600)}h`
-  return 'tomorrow'
+  const next=nextReminder(r)
+  return next?next.toLocaleString(document.documentElement.lang||'en-IN',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'No upcoming reminder'
 }
 
 function freqColor(freq) {
@@ -109,10 +105,7 @@ function computeSmartAlerts({ userData, habits, checkins, bills }) {
   const hour = new Date().getHours()
 
   /* Over-budget today */
-  const txns = userData?.recent_transactions || []
-  const todaySpent = txns
-    .filter(t => t.type === 'expense' && new Date(t.created_at).toDateString() === new Date().toDateString())
-    .reduce((s, t) => s + Number(t.amount), 0)
+  const todaySpent=homeSummary(userData).todaySpent
   const dailyBudget = userData?.daily_budget || 1000
   if (todaySpent > dailyBudget) {
     alerts.push({
@@ -186,6 +179,8 @@ function Toggle({ on, onToggle }) {
 export default function Reminders() {
   const { phone } = useApp()
   const nav = useNavigate()
+  const toast=useToast()
+  const lock=useRef(false)
   const [reminders, setReminders] = useState([])
   const [loading, setLoading]     = useState(true)
   const [showAdd, setShowAdd]     = useState(false)
@@ -202,20 +197,6 @@ export default function Reminders() {
   /* Load on mount */
   useEffect(() => { if (phone) { load(); loadSmartAlerts() } }, [phone])
 
-  // Whether r is actually due *today* given its frequency — the old version
-  // of this check only looked at time-of-day and ignored freq entirely, so
-  // a "weekly" or "monthly" reminder would fire every single day at its set
-  // time instead of only on the configured weekday/day-of-month.
-  const isDueToday = (r, now) => {
-    if (r.freq === 'weekly') return r.weekday === now.toLocaleDateString('en-US', { weekday: 'long' })
-    if (r.freq === 'monthly') {
-      const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-      return Math.min(r.month_date || 1, lastDay) === now.getDate()
-    }
-    if (r.freq === 'once') return r.fire_date === todayKey(now)
-    return true // daily
-  }
-
   /* Foreground reminder alerts only. */
   useEffect(() => {
     const id = setInterval(() => {
@@ -224,14 +205,14 @@ export default function Reminders() {
       const todayStr = todayKey(now)
       reminders.filter(r => r.enabled).forEach(r => {
         if (firedTodayRef.current[r.id] === todayStr) return
-        if (!isDueToday(r, now)) return
+        if (!dueOn(r, todayStr)) return
         const [h, m] = (r.time || '09:00').split(':').map(Number)
         const t = new Date(); t.setHours(h, m, 0, 0)
         if (now - t >= 0 && now - t < 60000) {
-          new Notification('Viya reminder', {
+          try{new Notification('Viya reminder', {
             body: 'Open Viya to review your reminder.',
             icon: '/logo-192.png', tag: `rc-${r.id}`,
-          })
+          })}catch{setNotifPerm("unsupported");return}
           firedTodayRef.current[r.id] = todayStr
         }
       })
@@ -249,7 +230,7 @@ export default function Reminders() {
   const loadSmartAlerts = async () => {
     try {
       const [userData, habits, checkins, bills] = await Promise.all([
-        api.getUser(phone), api.getHabits(phone), api.getCheckins(phone), api.getBills(phone),
+        api.home(), api.getHabits(phone), api.getCheckins(phone), api.getBills(phone),
       ])
       setSmartAlerts(computeSmartAlerts({ userData, habits, checkins, bills }))
     } catch { setSmartAlerts([]) }
@@ -261,8 +242,7 @@ export default function Reminders() {
   }
 
   const requestNotif = async () => {
-    const p = await Notification.requestPermission()
-    setNotifPerm(p)
+    try{setNotifPerm(await Notification.requestPermission())}catch{toast.show('Check notification permission in settings.','error')}
   }
 
   const addReminder = async (preset = null) => {
@@ -287,28 +267,38 @@ export default function Reminders() {
       }
       if (form.freq === 'once' && !form.fire_date) return
     }
-    if (reminders.some(r => r.title?.toLowerCase() === data.title?.toLowerCase())) {
-      setShowAdd(false); setForm(EMPTY_FORM); return
+    if(lock.current)return
+    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.time))return toast.show('Choose a time.','error')
+    if(data.freq==='once' && new Date(data.fire_date+'T'+data.time)<=new Date())return toast.show('Choose a future time.','error')
+    if(reminders.some(r=>r.title.trim().toLowerCase()===data.title.toLowerCase()&&r.time.slice(0,5)===data.time&&r.freq===data.freq&&
+       (r.weekday||null)===data.weekday&&(r.month_date||null)===data.month_date&&(r.fire_date||null)===data.fire_date)){
+      return toast.show('This reminder already exists.','warning')
     }
+    lock.current=true
     setSaving(true)
-    await api.createUserReminder(data)
-    setForm(EMPTY_FORM); setShowAdd(false); setSaving(false)
-    load()
+    try{
+      const row=await api.createUserReminder(data)
+      if(!row?.id)return toast.show('Could not save. Please try again.','error')
+      setReminders(old=>[...old,row].sort((a,b)=>a.time.localeCompare(b.time)))
+      setForm(EMPTY_FORM);setShowAdd(false)
+      toast.show('Reminder saved')
+    }finally{setSaving(false);lock.current=false}
   }
 
   const removeReminder = async (id) => {
     delete firedTodayRef.current[id]
-    await api.deleteUserReminder(id)
+    if(!await api.deleteUserReminder(id))return toast.show('Could not delete reminder.','error')
     load()
   }
 
   const toggleReminder = async (id, current) => {
     delete firedTodayRef.current[id]
-    await api.updateUserReminder(id, { enabled: !current })
+    if(!await api.updateUserReminder(id,{enabled:!current}))return toast.show('Could not update reminder.','error')
     load()
   }
 
-  const activeCount = reminders.filter(r => r.enabled).length
+  const active=reminders.filter(r=>r.enabled&&(r.freq!=='once'||new Date(r.fire_date+'T'+r.time)>=new Date()))
+  const activeCount=active.length
   const todayISO = todayKey()
 
   return (
@@ -329,7 +319,7 @@ export default function Reminders() {
               <div className="rm-modal-hdr">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <AlarmClock size={18} style={{ color: 'var(--primary)' }} />
-                  <span className="rm-modal-title">New Reminder</span>
+                  <span className="rm-modal-title">{tr("New Reminder")}</span>
                 </div>
                 <button className="modal-close" onClick={() => setShowAdd(false)}><X size={16} /></button>
               </div>
@@ -374,7 +364,7 @@ export default function Reminders() {
                 />
 
                 {/* Frequency selector */}
-                <div className="rm-section-label" style={{ marginTop: 14 }}>Repeat</div>
+                <div className="rm-section-label" style={{ marginTop: 14 }}>{tr("Repeat")}</div>
                 <div className="rm-freq-row">
                   {FREQ_OPTIONS.map(f => (
                     <button
@@ -430,7 +420,7 @@ export default function Reminders() {
                 {/* Specific date (once) */}
                 {form.freq === 'once' && (
                   <>
-                    <div className="rm-section-label" style={{ marginTop: 12 }}>Date</div>
+                    <div className="rm-section-label" style={{ marginTop: 12 }}>{tr("Date")}</div>
                     <input
                       type="date"
                       className="input-field"
@@ -442,7 +432,7 @@ export default function Reminders() {
                 )}
 
                 {/* Time */}
-                <div className="rm-section-label" style={{ marginTop: 12 }}>Time</div>
+                <div className="rm-section-label" style={{ marginTop: 12 }}>{tr("Time")}</div>
                 <div className="rm-time-row">
                   <Clock size={14} style={{ color: 'var(--text3)', flexShrink: 0 }} />
                   <input
@@ -472,7 +462,7 @@ export default function Reminders() {
                   disabled={saving || !form.title.trim() || (form.freq === 'once' && !form.fire_date)}
                   style={{ marginTop: 14 }}
                 >
-                  {saving ? 'Saving…' : <><Bell size={14} /> Set Reminder</>}
+                  {saving ? 'Saving…' : <><Bell size={14} /> {tr("Set Reminder")}</>}
                 </button>
 
                 <div className="rm-wa-hint">
@@ -489,7 +479,7 @@ export default function Reminders() {
       <div className="page-header">
         <div className="header-left">
           <AlarmClock size={22} style={{ color: 'var(--primary)' }} />
-          <h2>Reminders</h2>
+          <h2>{tr("Reminders")}</h2>
         </div>
         <button
           className="btn-primary"
@@ -508,19 +498,19 @@ export default function Reminders() {
         <div className="rm-stats-row">
           <div>
             <div className="rm-stats-num">{activeCount}</div>
-            <div className="rm-stats-lbl">Active</div>
+            <div className="rm-stats-lbl">{tr("Active")}</div>
           </div>
           <div>
-            <div className="rm-stats-num">{reminders.filter(r => r.freq === 'daily').length}</div>
-            <div className="rm-stats-lbl">Daily</div>
+            <div className="rm-stats-num">{active.filter(r => r.freq === 'daily').length}</div>
+            <div className="rm-stats-lbl">{tr("Daily")}</div>
           </div>
           <div>
-            <div className="rm-stats-num">{reminders.filter(r => r.freq === 'weekly').length}</div>
-            <div className="rm-stats-lbl">Weekly</div>
+            <div className="rm-stats-num">{active.filter(r => r.freq === 'weekly').length}</div>
+            <div className="rm-stats-lbl">{tr("Weekly")}</div>
           </div>
           <div>
-            <div className="rm-stats-num">{reminders.filter(r => r.freq === 'monthly').length}</div>
-            <div className="rm-stats-lbl">Monthly</div>
+            <div className="rm-stats-num">{active.filter(r => r.freq === 'monthly').length}</div>
+            <div className="rm-stats-lbl">{tr("Monthly")}</div>
           </div>
         </div>
         <div className="rm-stats-channels">
@@ -604,7 +594,7 @@ export default function Reminders() {
       ) : reminders.length === 0 ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="empty-state">
           <AlarmClock size={52} className="empty-icon" style={{ margin: '0 auto 16px', display: 'block', color: 'var(--primary)', opacity: 0.5 }} />
-          <h3>No reminders yet</h3>
+          <h3>{tr("No reminders yet")}</h3>
           <p>
             Set reminders for bills, habits, goals, medicines, or anything you want.
             Review your schedule here each day.

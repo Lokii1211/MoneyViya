@@ -1,3 +1,4 @@
+import {splitGoals} from './goalBasket'
 import { api } from './supabase'
 import { sessionHeaders } from './account'
 import { parseCoach, actionFor, refinePlan } from './coach'
@@ -18,6 +19,12 @@ async function extract(text,draft){
 }
 
 export async function coachReply(text,phone,user){
+  const basket=splitGoals(text)
+  if(basket){
+    const tamil=/bro|panu|pann|iruka|kula|vaanga|venum/i.test(text)
+    const names=basket.items.map(r=>r.name).join(', ')
+    return {draft:basket,reply:tamil?names+' — idhellaam thani goals. '+(basket.amount?formatINR(basket.amount)+' endha goal-ku? Illa ellaathukkum serthaa? ':'Ovvoru goal-kum evlo venum? ')+'Target-um already saved amount-um check pannunga.':names+'. Check which amount belongs to each goal. Confirm each one separately.'}
+  }
   let draft=actionFor(text)||parseCoach(text)
   if(!draft)return null
   const tamil=/evlo|evalo|vaanga|vanga|pann|pananum|venum|selavu|maasam|sambalam|vaang|வாங்க|சேமி/i.test(text)

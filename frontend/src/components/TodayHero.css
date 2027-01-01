@@ -1,0 +1,30 @@
+.today-scene{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 80% 25%,#20775a 0%,transparent 52%),linear-gradient(112deg,#032f28,#07503b);color:#fcfff3;padding:20px 18px 12px;border-radius:26px;margin:12px 0;box-shadow:0 8px 24px #00452e14}
+.today-scene h2{color:inherit;font-size:clamp(26px,6vw,36px);font-weight:760;letter-spacing:-.045em;line-height:1.25;margin:0;width:72%;text-wrap:balance}
+.today-scene h2 span{display:inline-block;white-space:pre-wrap}
+.today-scene h2 span:last-child{color:#d3fa89}
+.today-scene button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;border:0;border-radius:16px;min-height:42px;padding:6px 12px}
+.today-scene button svg{flex-shrink:0}
+.today-scene .next-task{margin:12px 0 17px;background:#d3fa89;color:#093822;max-width:70%}
+.today-glass{border:1px solid #ffffff36;backdrop-filter:blur(16px);display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:18px;padding:3px;background:#ffffff12;box-shadow:inset 0 1px 1px #ffffff18}
+.today-glass button{color:inherit;background:transparent;padding:6px 4px;overflow-wrap:anywhere}
+.today-glass button:first-child{background:#ffffff19}
+.today-scene input{width:100%;padding:10px;border-radius:14px;margin-top:10px}
+.coin-orbit{position:absolute;right:5%;top:10px;width:clamp(80px,21vw,113px);aspect-ratio:1;display:grid;place-items:center;perspective:490px;z-index:-1}
+.coin-orbit::before,.coin-orbit::after{content:"";position:absolute;width:142%;height:54%;transform:rotate(-28deg);border-radius:50%;border:1px solid #d6ffaf5c}
+.coin-orbit::after{width:188%;height:85%;opacity:.52}
+.viya-coin{position:relative;transform-style:preserve-3d;width:76%;aspect-ratio:1;transform:rotateY(-32deg) rotateX(13deg) rotateZ(14deg)}
+.viya-coin i,.viya-coin b{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#fff3a3,#ca7415 44%,#fbc34e 67%,#a75a09)}
+.viya-coin b{transform:translateZ(10px);font:bold 42px/1 system-ui;color:#91540d;background:linear-gradient(145deg,#fffbbe,#ffc751 60%,#f2ac31);box-shadow:inset 0 0 0 3px #fff2a2,inset 1px 2px 0 6px #e7a541;text-shadow:1px 2px 1px #ffeda7}
+@media(prefers-reduced-motion:no-preference){
+ .viya-coin{animation:coin-arc 4s ease-in-out alternate 2}
+ .today-scene h2 span{animation:rise-word .52s cubic-bezier(.21,.76,.21,1) backwards}
+ .today-scene h2 span+span{animation-delay:.1s}
+ .today-scene button,.home-section button,.language-options label{transition:transform .16s,background-color .22s}
+ .today-scene button:active,.home-section button:active,.language-options label:active{transform:scale(.96)}
+ @supports(animation-timeline:view()){
+   .home-section,.daily-brief,.wealth-overview,.goal-card,.rm-stats-card{animation:viya-scroll-in linear both;animation-timeline:view();animation-range:entry 0% entry 32%}
+ }
+}
+@keyframes rise-word{from{opacity:.2;transform:translateY(.35em) rotate(3deg)}}
+@keyframes coin-arc{to{transform:translateY(-4px) rotateY(12deg) rotateX(-12deg) rotateZ(-6deg)}}
+@keyframes viya-scroll-in{from{opacity:.5;transform:translateY(13px)}to{opacity:1;transform:none}}

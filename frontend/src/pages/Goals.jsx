@@ -1,3 +1,5 @@
+import {tr} from '../lib/i18n'
+import '../components/CoachCard.css'
 import { goalPlan, shareInvite, challengeInvite } from '../lib/rhythm'
 import { validAmount, ledgerDate } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
@@ -32,6 +34,18 @@ export default function Goals() {
   const [celebration, setCelebration] = useState(null)
   const [editingDeadline, setEditingDeadline] = useState(null) // goal id currently being edited
 
+  const [editing,edit]=useState(null)
+  async function correctGoal(g){
+    if(lock.current)return
+    const name=editing.name.trim(),target=Number(editing.target)
+    if(!name||!validAmount(editing.target)||target<=Number(g.current_amount))return showToast('Enter a name and a target above current savings.')
+    if(goals.some(x=>x.id!==g.id&&x.status==='active'&&x.name.trim().toLowerCase()===name.toLowerCase()))return showToast('This goal already exists.')
+    lock.current=true
+    const result=await api.correctGoal(g,name,target)
+    lock.current=false
+    if(!result)return showToast('Refresh and check the current balance before editing.')
+    edit(null);showToast('Goal updated');load()
+  }
   const lock = useRef(false)
   const [failed,setFailed]=useState(false)
   const load = async () => {
@@ -48,6 +62,7 @@ export default function Goals() {
     if (!form.name.trim() || !validAmount(form.target))return showToast('Enter a name and a positive target in rupees.')
     if(form.deadline && form.deadline<ledgerDate(new Date()))return showToast('Choose today or a later date.')
     lock.current=true
+    if(goals.some(g=>g.status==='active'&&g.name.trim().toLowerCase()===form.name.trim().toLowerCase())){lock.current=false;return showToast('This goal already exists.')}
     const created=await api.addGoal(phone,form.name.trim(),form.icon,Number(form.target),form.deadline)
     lock.current=false
     if(!created)return showToast('Could not confirm creation. Refresh before retrying.')
@@ -91,7 +106,8 @@ export default function Goals() {
 
   const saveDeadline = async (id, deadline) => {
     setEditingDeadline(null)
-    const ok = await api.updateGoal(id, { deadline })
+    if(deadline && deadline<ledgerDate(new Date()))return showToast('Choose today or a later date.')
+    const ok = await api.updateGoal(id, { deadline:deadline||null })
     if (ok) { showToast('Due date updated'); load() }
     else showToast('Could not update due date')
   }
@@ -162,7 +178,7 @@ export default function Goals() {
       <div className="page-header">
         <div className="header-left">
           <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
-          <h2 style={{fontSize:22, fontWeight:800}}>Savings Goals</h2>
+          <h2 style={{fontSize:22, fontWeight:800}}>{tr("Savings Goals")}</h2>
         </div>
         <button className="btn-primary" style={{padding:'8px 16px', fontSize:13, borderRadius:10}} onClick={() => setShowAdd(!showAdd)}>
           <Plus size={16} style={{marginRight:4}} /> New Goal
@@ -187,13 +203,13 @@ export default function Goals() {
         <>
           {showAdd && (
             <div className="entry-form" style={{marginBottom:20}}>
-              <h3 style={{fontSize:15, fontWeight:700, marginBottom:14}}>Create Goal</h3>
+              <h3 style={{fontSize:15, fontWeight:700, marginBottom:14}}>{tr("Create Goal")}</h3>
               <div style={{display:'flex', flexWrap:'wrap', gap:6, marginBottom:12}}>
                 {ICONS.map(e => (
                   <button key={e} className={`cat-chip icon-chip${form.icon === e ? ' active' : ''}`} onClick={() => setForm(p => ({...p, icon: e}))}>{e}</button>
                 ))}
               </div>
-              <div className="form-group"><label>Goal Name</label>
+              <div className="form-group"><label>{tr("Goal Name")}</label>
                 <input className="form-input" placeholder="e.g. Buy iPhone, Trip to Goa" value={form.name} onChange={e => setForm(p => ({...p, name: e.target.value}))} />
               </div>
               <div className="form-group"><label>Target Amount (₹)</label>
@@ -203,15 +219,15 @@ export default function Goals() {
                 <input className="form-input" type="date" min={ledgerDate(new Date())} value={form.deadline} onChange={e => setForm(p => ({...p, deadline: e.target.value}))} />
               </div>
               <div className="form-actions">
-                <button className="btn-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
-                <button className="btn-primary" onClick={createGoal}>Create Goal</button>
+                <button className="btn-secondary" onClick={() => setShowAdd(false)}>{tr("Cancel")}</button>
+                <button className="btn-primary" onClick={createGoal}>{tr("Create Goal")}</button>
               </div>
             </div>
           )}
 
           {goals.length > 0 && (
             <div style={{background:'linear-gradient(135deg, var(--primary-dim), var(--cyan-dim))', border:'1px solid var(--border2)', borderRadius:18, padding:24, marginBottom:20, textAlign:'center'}}>
-              <div style={{fontSize:11, color:'var(--text3)', letterSpacing:2, fontWeight:700}}>TOTAL SAVED</div>
+              <div style={{fontSize:11, color:'var(--text3)', letterSpacing:2, fontWeight:700}}>{tr("TOTAL SAVED")}</div>
               <div style={{fontFamily:'var(--mono)', overflowWrap:'anywhere', fontSize:32, fontWeight:900, color:'var(--primary)', margin:'4px 0'}}>{formatINR(totalSaved)}</div>
               <div style={{fontSize:13, color:'var(--text2)'}}>of {formatINR(totalTarget)} target</div>
               <div className="progress-bar" style={{marginTop:12}}>
@@ -225,7 +241,7 @@ export default function Goals() {
               <Target size={48} className="empty-icon" />
               <h3>No goals yet</h3>
               <p>Create your first savings goal</p>
-              <button className="btn-primary" onClick={() => setShowAdd(true)}>Create Goal</button>
+              <button className="btn-primary" onClick={() => setShowAdd(true)}>{tr("Create Goal")}</button>
             </div>
           ) : (
             goals.map(g => {
@@ -262,6 +278,12 @@ export default function Goals() {
                     </div>
                   </div>
 
+                  {g.status==='active'&&(editing?.id===g.id?<div className="coach-card">
+                    <label>{tr("Goal name")}<input value={editing.name} maxLength={60} onChange={e=>edit({...editing,name:e.target.value})}/></label>
+                    <label>Target ₹<input inputMode="decimal" value={editing.target} onChange={e=>edit({...editing,target:e.target.value})}/></label>
+                    <button className="coach-confirm" onClick={()=>correctGoal(g)}>{tr("Save changes")}</button>
+                    <button onClick={()=>edit(null)}>{tr("Cancel")}</button>
+                  </div>:<button className="btn-ghost" style={{marginBottom:12}} onClick={()=>edit({id:g.id,name:g.name,target:String(g.target_amount)})}>{tr("Edit goal")}</button>)}
                   {/* Progress with milestone markers */}
                   <div style={{position:'relative', marginBottom:4}}>
                     <div className="progress-bar" style={{position:'relative', overflow:'visible', height:8, marginBottom:16}}>

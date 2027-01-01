@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import { viyaFetch } from '../lib/platform'
 import { sessionHeaders, totals, validAmount, ledgerCSV, ledgerDate, ledgerMonth, ledgerLabel } from '../lib/account'
 import { useState, useEffect, useRef } from 'react'
@@ -213,12 +214,12 @@ export default function Expenses() {
       <div className="page-header">
         <div className="header-left">
           <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
-          <h2 style={{ fontSize: 22, fontWeight: 800 }}>Money</h2>
+          <h2 style={{ fontSize: 22, fontWeight: 800 }}>{tr("Money")}</h2>
         </div>
         {offset === 0 && <div className="flex gap-2">
           <button className="btn-secondary btn-sm ripple" onClick={() => fileRef.current?.click()}><Camera size={15}/> Scan</button>
           <button className="btn-secondary btn-sm ripple" onClick={() => setShowSMS(!showSMS)}>📱 SMS</button>
-          <button className="btn-primary btn-sm-primary" onClick={() => setShowAdd(!showAdd)}><Plus size={16}/> Add</button>
+          <button className="btn-primary btn-sm-primary" onClick={() => setShowAdd(!showAdd)}><Plus size={16}/> {tr("Add")}</button>
         </div>}
       </div>
       <div className="flex items-center" style={{justifyContent:'space-between', marginBottom:12}}>
@@ -243,7 +244,7 @@ export default function Expenses() {
             <button className="btn-secondary btn-sm" disabled={!txns.length} onClick={exportCSV}>Export CSV</button>
           </div>
           {offset === 0 && <div className="money-left-card">
-            <div className="section-label">MONEY LEFT TODAY</div>
+            <div className="section-label">{tr("MONEY LEFT TODAY")}</div>
             <div className="stat-value num-42" style={{ color: moneyLeft >= 0 ? 'var(--primary)' : 'var(--expense)' }}>₹{animatedMoneyLeft}</div>
             {moneyLeft < 0 && <div className="text-error body-s" style={{ fontWeight: 700, marginTop: 4 }}>⚠️ Over budget by ₹{Math.abs(moneyLeft)}</div>}
             <div className="body-s text-secondary mt-2">Daily budget: ₹{dailyBudget} · Spent: ₹{todayExp}</div>
@@ -251,11 +252,11 @@ export default function Expenses() {
 
           <div className="stat-grid">
             <div className="stat-card">
-              <div className="flex items-center gap-2 mb-2"><TrendingUp size={14} color="var(--primary)" /><span className="stat-label">INCOME</span></div>
+              <div className="flex items-center gap-2 mb-2"><TrendingUp size={14} color="var(--primary)" /><span className="stat-label">{tr("INCOME")}</span></div>
               <div className="stat-value text-success">₹{animatedIncome}</div>
             </div>
             <div className="stat-card">
-              <div className="flex items-center gap-2 mb-2"><TrendingDown size={14} color="var(--cosmos-400)" /><span className="stat-label">SPENT</span></div>
+              <div className="flex items-center gap-2 mb-2"><TrendingDown size={14} color="var(--cosmos-400)" /><span className="stat-label">{tr("SPENT")}</span></div>
               <div className="stat-value" style={{ color: 'var(--cosmos-400)' }}>₹{animatedExpense}</div>
             </div>
           </div>
@@ -279,18 +280,18 @@ export default function Expenses() {
                 <>
                   <div className="flex items-center gap-2 mb-14"><Sparkles size={18} color="var(--violet)"/><span className="form-title">Bill Detected!</span></div>
                   <div className="info-row info-row-vertical">
-                    <div className="info-pair"><span className="body-s text-tertiary">Amount</span>
+                    <div className="info-pair"><span className="body-s text-tertiary">{tr("Amount")}</span>
                       <input type="number" value={ocrResult.amount} onChange={e => setOcrResult({...ocrResult, amount: Number(e.target.value)})} className="form-input" style={{ background:'none', border:'none', fontSize:20, fontWeight:800, textAlign:'right', width:120, padding:0 }} />
                     </div>
                     <div className="info-pair"><span className="body-s text-tertiary">Type</span>
                       <div className="flex gap-1">{['expense','income'].map(t => <button key={t} onClick={() => setOcrResult({...ocrResult, type: t})} className={`pill-btn ${ocrResult.type === t ? 'active' : ''}`}>{t}</button>)}</div>
                     </div>
-                    <div className="info-pair"><span className="body-s text-tertiary">Category</span><span style={{ fontWeight: 700 }}>{ocrResult.category}</span></div>
+                    <div className="info-pair"><span className="body-s text-tertiary">{tr("Category")}</span><span style={{ fontWeight: 700 }}>{ocrResult.category}</span></div>
                     {ocrResult.description && <div className="info-pair"><span className="body-s text-tertiary">Description</span><span className="body-s text-secondary">{ocrResult.description}</span></div>}
                   </div>
                   <div className="form-actions">
-                    <button className="btn-secondary" onClick={() => { setShowOCR(false); setOcrResult(null) }}><X size={14}/> Cancel</button>
-                    <button className="btn-primary" style={{ flex: 2 }} onClick={confirmOCR}><Check size={16}/> Confirm</button>
+                    <button className="btn-secondary" onClick={() => { setShowOCR(false); setOcrResult(null) }}><X size={14}/> {tr("Cancel")}</button>
+                    <button className="btn-primary" style={{ flex: 2 }} onClick={confirmOCR}><Check size={16}/> {tr("Confirm")}</button>
                   </div>
                 </>
               ) : null}
@@ -310,15 +311,15 @@ export default function Expenses() {
                 <div className="info-row info-row-vertical mt-4 mb-4">
                   <div className="info-pair"><span className="body-s text-tertiary">Detected</span>
                     <span className="stat-value" style={{ fontSize: 18, color: smsResult.isIncome ? 'var(--primary)' : 'var(--cosmos-400)' }}>{smsResult.isIncome ? '+' : '-'}₹{smsResult.amount}</span></div>
-                  <div className="info-pair"><span className="body-s text-tertiary">Category</span><span style={{ fontWeight: 700 }}>{smsResult.category}</span></div>
+                  <div className="info-pair"><span className="body-s text-tertiary">{tr("Category")}</span><span style={{ fontWeight: 700 }}>{smsResult.category}</span></div>
                   {smsResult.merchant && <div className="info-pair"><span className="body-s text-tertiary">Merchant</span><span className="body-s text-secondary">{smsResult.merchant}</span></div>}
                 </div>
               )}
               <div className="form-actions mt-2">
-                <button className="btn-secondary" onClick={() => { setShowSMS(false); setSmsText(''); setSmsResult(null) }}><X size={14}/> Cancel</button>
+                <button className="btn-secondary" onClick={() => { setShowSMS(false); setSmsText(''); setSmsResult(null) }}><X size={14}/> {tr("Cancel")}</button>
                 {!smsResult
                   ? <button className="btn-primary" style={{ flex: 2 }} onClick={handleSMSParse} disabled={!smsText.trim()}>🔍 Parse SMS</button>
-                  : <button className="btn-primary" style={{ flex: 2 }} onClick={confirmSMS}><Check size={14}/> Confirm</button>}
+                  : <button className="btn-primary" style={{ flex: 2 }} onClick={confirmSMS}><Check size={14}/> {tr("Confirm")}</button>}
               </div>
             </div>
           )}
@@ -342,8 +343,8 @@ export default function Expenses() {
           {showAdd && (
             <div className="entry-form mb-20">
               <div className="type-tabs">
-                <button className={`type-tab${type === 'expense' ? ' active expense' : ''}`} onClick={() => { setType('expense'); setCategory(CATEGORIES[0]) }}><TrendingDown size={16} /> Expense</button>
-                <button className={`type-tab${type === 'income' ? ' active income' : ''}`} onClick={() => { setType('income'); setCategory(INCOME_CATS[0]) }}><TrendingUp size={16} /> Income</button>
+                <button className={`type-tab${type === 'expense' ? ' active expense' : ''}`} onClick={() => { setType('expense'); setCategory(CATEGORIES[0]) }}><TrendingDown size={16} /> {tr("Expense")}</button>
+                <button className={`type-tab${type === 'income' ? ' active income' : ''}`} onClick={() => { setType('income'); setCategory(INCOME_CATS[0]) }}><TrendingUp size={16} /> {tr("Income")}</button>
               </div>
               <div className="form-group"><label>Amount (₹)</label>
                 <input className="form-input big-input" type="number" placeholder="0" value={amount} onChange={e => setAmount(e.target.value)} autoFocus />
@@ -353,18 +354,18 @@ export default function Expenses() {
                   ))}
                 </div>
               </div>
-              <div className="form-group"><label>Category</label>
+              <div className="form-group"><label>{tr("Category")}</label>
                 <div className="cat-grid">
                   {(type === 'expense' ? CATEGORIES : INCOME_CATS).map(c => (
                     <button key={c} className={`cat-chip${category === c ? ' active' : ''}`} onClick={() => setCategory(c)}>{c}</button>
                   ))}
                 </div>
               </div>
-              <div className="form-group"><label>Note (optional)</label>
+              <div className="form-group"><label>{tr("Note (optional)")}</label>
                 <input className="form-input" placeholder="What was this for?" value={note} onChange={e => setNote(e.target.value)} />
               </div>
               <div className="form-actions">
-                <button className="btn-secondary" onClick={() => setShowAdd(false)}>Cancel</button>
+                <button className="btn-secondary" onClick={() => setShowAdd(false)}>{tr("Cancel")}</button>
                 <button className="btn-primary" style={{ flex: 2 }} onClick={submit} disabled={saving || !validAmount(amount)}>
                   <Check size={16} /> {type === 'expense' ? 'Add Expense' : 'Add Income'}
                 </button>

@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import { ledgerDate, totals, validAmount } from '../lib/account'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -35,17 +36,17 @@ const CATEGORIES = [
   { key: 'Other',         emoji: '💳', label: 'Other',            defaultPct: 0.10, color: '#9CA3AF' },
 ]
 
-const STORAGE_KEY = 'mv_budget_overrides'
+const storageKey=()=> 'mv_budget_overrides_'+localStorage.getItem('mv_phone')
 
 function loadBudgetOverrides() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     return raw ? JSON.parse(raw) : {}
   } catch { return {} }
 }
 
 function saveBudgetOverrides(overrides) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides))
+  localStorage.setItem(storageKey(), JSON.stringify(overrides))
 }
 
 // Map transaction categories to our canonical keys
@@ -84,7 +85,7 @@ export default function Budget() {
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [monthlyIncome, setMonthlyIncome] = useState(30000)
+  const [monthlyIncome, setMonthlyIncome] = useState(0)
   const [categorySpending, setCategorySpending] = useState({})
   const [budgetOverrides, setBudgetOverrides] = useState(loadBudgetOverrides)
   const [editingCat, setEditingCat] = useState(null)
@@ -130,9 +131,7 @@ export default function Budget() {
       }
 
       // Set monthly income from user profile
-      if (user?.monthly_income && Number(user.monthly_income) > 0) {
-        setMonthlyIncome(Number(user.monthly_income))
-      }
+      setMonthlyIncome(Number(user?.monthly_income)||totals(transactions).income||0)
 
       // Filter expenses only and aggregate by category
       const expenses = (transactions || []).filter(t => t.type === 'expense')
@@ -141,7 +140,7 @@ export default function Budget() {
       const grouped = {}
       thisMonthExpenses.forEach(t => {
         const cat = normalizeCategory(t.category)
-        grouped[cat] = (grouped[cat] || 0) + Number(t.amount || 0)
+        grouped[cat] = Math.round(((grouped[cat] || 0) + Number(t.amount || 0))*100)/100
       })
 
       setCategorySpending(grouped)
@@ -153,7 +152,7 @@ export default function Budget() {
       setLoading(false)
       setRefreshing(false)
     }
-  }, [phone, toast])
+  }, [phone, toast.show])
 
   useEffect(() => {
     fetchData()
@@ -181,6 +180,7 @@ export default function Budget() {
       toast.show('Check your amounts and household size', 'error')
       return
     }
+    if(!monthlyIncome)return toast.show('Log your income first, or set a daily limit manually.','error')
     const result = suggestDailyBudget({
       income: monthlyIncome,
       investments: Number(suggestForm.investments) || 0,
@@ -239,7 +239,7 @@ export default function Budget() {
   }
 
   function saveEdit(catKey) {
-    const val = parseInt(editValue, 10)
+    const val = editValue==='0'?0:validAmount(editValue)?Number(editValue):NaN
     if (isNaN(val) || val < 0) {
       toast.show('Enter a valid amount', 'error')
       return
@@ -264,7 +264,7 @@ export default function Budget() {
         <header className="page-header">
           <div className="header-left">
             <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
-            <h2>Budget</h2>
+            <h2>{tr("Budget")}</h2>
           </div>
         </header>
         <div className="budget-overview">
@@ -278,7 +278,7 @@ export default function Budget() {
           </div>
         </div>
         <section className="section">
-          <div className="section-head"><h3>Spending by Category</h3></div>
+          <div className="section-head"><h3>{tr("Spending by Category")}</h3></div>
           {[1, 2, 3, 4].map(i => (
             <div key={i} className="budget-cat-card">
               <div className="bc-header">
@@ -304,7 +304,7 @@ export default function Budget() {
         <header className="page-header">
           <div className="header-left">
             <button className="back-btn" onClick={() => nav(-1)}><ArrowLeft size={20}/></button>
-            <h2>Budget</h2>
+            <h2>{tr("Budget")}</h2>
           </div>
         </header>
         <div style={{ textAlign: 'center', padding: '60px 20px' }}>
@@ -326,7 +326,7 @@ export default function Budget() {
     <div className="page">
       {/* ── Header ── */}
       <header className="page-header">
-        <div className="header-left"><h2>Budget</h2></div>
+        <div className="header-left"><h2>{tr("Budget")}</h2></div>
         <button
           onClick={handleRefresh}
           disabled={refreshing}
@@ -340,7 +340,7 @@ export default function Budget() {
       {/* ── Daily budget card ── */}
       <motion.div className="daily-budget-card" {...fadeUp} transition={{ duration: 0.35 }}>
         <div className="dbc-left">
-          <div className="dbc-label">Daily Budget</div>
+          <div className="dbc-label">{tr("Daily Budget")}</div>
           <div className="dbc-amount">{formatINR(dailyBudget)}</div>
           <div className={`dbc-today ${todaySpent > dailyBudget ? 'over' : ''}`}>
             {todaySpent > dailyBudget
@@ -366,7 +366,7 @@ export default function Budget() {
               <div className="rm-modal-hdr">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Wallet size={18} style={{ color: 'var(--primary)' }} />
-                  <span className="rm-modal-title">Set Daily Budget</span>
+                  <span className="rm-modal-title">{tr("Set Daily Budget")}</span>
                 </div>
                 <button className="modal-close" onClick={() => setShowBudgetModal(false)}><X size={16} /></button>
               </div>
@@ -435,7 +435,7 @@ export default function Budget() {
                         <button
                           className="btn-primary full"
                           style={{ marginTop: 12 }}
-                          disabled={savingBudget}
+                          disabled={savingBudget||suggestion.daily<=0}
                           onClick={() => saveDailyBudget(suggestion.daily)}
                         >
                           {savingBudget ? 'Saving…' : 'Use This Budget'}
@@ -475,11 +475,11 @@ export default function Budget() {
         </div>
         <div className="budget-meta">
           <div className="bm-row">
-            <span className="bm-label"><Wallet size={13} style={{ marginRight: 4, verticalAlign: -2 }} />Total Budget</span>
+            <span className="bm-label"><Wallet size={13} style={{ marginRight: 4, verticalAlign: -2 }} />{tr("Total Budget")}</span>
             <span className="bm-val">{formatINR(totalBudget)}</span>
           </div>
           <div className="bm-row">
-            <span className="bm-label"><TrendingDown size={13} style={{ marginRight: 4, verticalAlign: -2 }} />Spent</span>
+            <span className="bm-label"><TrendingDown size={13} style={{ marginRight: 4, verticalAlign: -2 }} />{tr("Spent")}</span>
             <span className="bm-val cosmos">{formatINR(totalSpent)}</span>
           </div>
           <div className="bm-row">
@@ -507,7 +507,7 @@ export default function Budget() {
       {/* ── Category breakdown ── */}
       <section className="section">
         <div className="section-head">
-          <h3><PieChart size={16} style={{ marginRight: 6, verticalAlign: -2 }} />Spending by Category</h3>
+          <h3><PieChart size={16} style={{ marginRight: 6, verticalAlign: -2 }} />{tr("Spending by Category")}</h3>
         </div>
 
         {activeCategories.length === 0 ? (
@@ -588,7 +588,7 @@ export default function Budget() {
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
       >
-        Budget calculated from monthly income of {formatINR(monthlyIncome)}
+        {monthlyIncome?'Category estimates use monthly income of '+formatINR(monthlyIncome):'Log income or edit each category to set a monthly limit.'}
       </motion.div>
     </div>
   )

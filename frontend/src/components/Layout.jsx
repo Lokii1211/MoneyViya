@@ -4,7 +4,7 @@ import { Home, AlarmClock, Wallet, Flame, User, Bell, Search } from 'lucide-reac
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNotificationStore } from '../stores'
 import { useHaptics } from '../hooks/useHaptics'
-import { t } from '../lib/i18n'
+import { t, getLang, tr } from '../lib/i18n'
 
 function getNavItems() {
   return [
@@ -49,7 +49,7 @@ function AnimatedTabBar() {
           <motion.div whileTap={{ scale: 0.85 }} transition={{ duration: 0.1 }}>
             <item.icon size={22} className="nav-icon" />
           </motion.div>
-          <span className="nav-label">{item.label}</span>
+          <span className="nav-label">{tr(item.label)}</span>
         </NavLink>
       ))}
     </nav>
@@ -57,6 +57,13 @@ function AnimatedTabBar() {
 }
 
 export default function Layout() {
+  const [lang,language]=useState(getLang)
+  useEffect(()=>{
+    document.documentElement.lang=lang
+    const changed=()=>language(getLang())
+    window.addEventListener('viya:language',changed)
+    return ()=>window.removeEventListener('viya:language',changed)
+  },[lang])
   const nav = useNavigate()
   const location = useLocation()
   const unread = useNotificationStore(s => s.unreadCount)
@@ -73,7 +80,7 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
-      <header className={`app-header${scrolled ? ' scrolled' : ''}`} role="banner">
+      {location.pathname!=="/chat"&&<header className={`app-header${scrolled ? ' scrolled' : ''}`} role="banner">
         <motion.div
           style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
           onClick={() => nav('/')}
@@ -112,12 +119,12 @@ export default function Layout() {
             )}
           </motion.button>
         </div>
-      </header>
+      </header>}
 
       <main className="app-main" ref={mainRef} id="main-content" role="main">
         <AnimatePresence mode="wait">
           <motion.div
-            key={location.pathname}
+            key={location.pathname+'-'+lang}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}

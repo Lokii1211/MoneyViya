@@ -1,3 +1,5 @@
+import {tr} from '../lib/i18n'
+import GoalBasket from './GoalBasket'
 import { useState, useRef, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Bell, CheckCircle, Target } from 'lucide-react'
@@ -43,7 +45,7 @@ function DailyPrompt({initial}){
     }finally{setBusy(false)}
   }
   return <div className="coach-alert">
-    <label><Bell size={15}/> Daily check-in
+    <label><Bell size={15}/> {tr("Daily check-in")}
       <input aria-label="Daily check-in time" type="time" value={time} onChange={e=>setTime(e.target.value)}/>
     </label>
     <small>{android ? (active?'One daily reminder at '+active+'. A new time replaces it.':'Phone time. No amounts or names on the lock screen.'):'Import into your calendar for a daily reminder in local time.'}</small>
@@ -99,7 +101,7 @@ export default function CoachCard({draft,phone,openPlans}){
   const active=goals.filter(g=>g.status==='active')
   const patch=(field,value)=>{warn('');set(before=>({...before,[field]:value}))}
   function field(key,label,hint='',numeric=false){
-    return <label>{label}<input value={f[key]??''} placeholder={hint} maxLength={numeric?18:60}
+    return <label>{tr(label)}<input value={f[key]??''} placeholder={hint} maxLength={numeric?18:60}
       inputMode={numeric?'decimal':'text'} onChange={e=>patch(key,e.target.value)}/></label>
   }
   async function confirm(){
@@ -131,7 +133,8 @@ export default function CoachCard({draft,phone,openPlans}){
     }catch{warn('I couldn’t confirm the save. Check the app before retrying.')}
     finally{lock.current=false;setBusy(false)}
   }
-  const button=(text,disabled)=><button className="coach-confirm" disabled={busy||disabled} onClick={confirm}>{busy?'Saving…':text}</button>
+  if(kind==='basket')return <GoalBasket draft={draft} phone={phone}/>
+  const button=(text,disabled)=><button className="coach-confirm" disabled={busy||disabled} onClick={confirm}>{busy?'Saving…':tr(text)}</button>
   const dest=kind==='entry'?'/expenses':kind==='habit'?'/habits':'/goals'
   return <section className="coach-card" aria-label="Viya coach">
     {saved ? <>
@@ -141,7 +144,7 @@ export default function CoachCard({draft,phone,openPlans}){
       {kind==='habit'&&<small>Start small. Check off “{saved.name}” once today.</small>}
     </>: <fieldset disabled={busy}>
       {kind==='plan'&&<>
-        <strong><Target size={16}/> Plan a purchase</strong>
+        <strong><Target size={16}/> {tr("Plan a purchase")}</strong>
         {field('name','Goal name','Bike or holiday')}
         <div className="coach-pair">{field('target','Total price ₹','60,000',true)}{field('saved','Already saved ₹','0',true)}</div>
         <div className="coach-pair">{field('count','Save over','6',true)}

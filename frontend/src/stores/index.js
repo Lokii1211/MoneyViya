@@ -18,7 +18,7 @@ export const useUserStore = create(persist((set, get) => ({
   logout: () => {
     cancelDaily().catch(()=>{})
     for (const k of Object.keys(localStorage)) {
-      if (k.startsWith('mv_') || k === 'viya-finance' || k === 'viya_sms_retry_queue') localStorage.removeItem(k)
+      if ((k.startsWith('mv_') && k!=='mv_lang') || k === 'viya-finance' || k === 'viya_sms_retry_queue') localStorage.removeItem(k)
     }
     useFinanceStore.setState(useFinanceStore.getInitialState(), true)
     useChatStore.getState().clearChat()

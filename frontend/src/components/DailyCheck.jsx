@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, Bell, Plus, RotateCcw } from 'lucide-react'
@@ -31,10 +32,10 @@ export default function DailyCheck({week, available, recent, initial, budget}) {
   }
   return <section className="card rhythm" aria-label="Weekly spending and daily check-ins" style={{marginBottom:16}}>
     <div style={{display:'flex',justifyContent:'space-between',gap:8,alignItems:'center'}}>
-      <div><div className="body-s text-secondary">Last 7 days · IST</div>
+      <div><div className="body-s text-secondary">{tr("Last 7 days · IST")}</div>
         <strong style={{fontSize:20}}>{available ? (week.active || completed ? formatINR(week.spent)+' recorded' : 'Start your week') : 'Log a purchase'}</strong>
       </div>
-      <button className="btn-primary" onClick={()=>nav('/expenses?add=1')}><Plus size={16}/> Add</button>
+      <button className="btn-primary" onClick={()=>nav('/expenses?add=1')}><Plus size={16}/> {tr("Add")}</button>
     </div>
     {available && <div style={{display:'grid',gridTemplateColumns:'repeat(7,1fr)',gap:5,marginBlock:16}}>
       {days.map(d=><div key={d.date} aria-label={ledgerLabel(d.date)+' · '+(d.paise ? formatINR(d.paise/100) : d.status)}
@@ -48,20 +49,20 @@ export default function DailyCheck({week, available, recent, initial, budget}) {
       </div>)}
     </div>}
     {available && profile && <div className="body-s text-secondary" aria-live="polite">
-      {completed}/7 days tracked · {today==='logged'?'Expense logged today':today==='open'?'Anything spent today?':'No spend today'}
+      {completed}/7 days tracked · {tr(today==='logged'?'Expense logged today':today==='open'?'Anything spent today?':'No spend today')}
     </div>}
     {!available && <p>Weekly history unavailable.</p>}
     <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:12}}>
       {today!=='logged' && profile && <button className="btn-secondary btn-sm" disabled={busy} onClick={mark}>
-        {busy?'Saving…':today==='open'?'No spend today':'Undo ₹0 check-in'}</button>}
+        {tr(busy?'Saving…':today==='open'?'No spend today':'Undo ₹0 check-in')}</button>}
       {last && <button className="btn-secondary btn-sm" onClick={()=>nav('/expenses?add=1',{state:{repeat:{amount:last.amount,category:last.category}}})}>
         <RotateCcw size={14}/> Repeat {formatINR(last.amount)}</button>}
-      <button className="btn-secondary btn-sm" onClick={()=>nav('/premium')}>Compare weeks →</button>
+      <button className="btn-secondary btn-sm" onClick={()=>nav('/premium')}>{tr("Compare weeks →")}</button>
       {android && <button className="btn-secondary btn-sm" onClick={()=>nav('/notification-settings')}><Bell size={14}/> Reminder</button>}
     </div>
     <button className="rhythm-link" onClick={()=>nav('/challenges')}>
       <span>{next.name} · {Math.min(next.count,next.target)}/{next.target}</span>
-      <span>Challenges ↗</span>
+      <span>{tr("Challenges ↗")}</span>
     </button>
     {error && <p role="alert">{error} <button className="btn-secondary btn-sm" onClick={()=>location.reload()}>Refresh</button></p>}
   </section>

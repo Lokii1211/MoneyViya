@@ -1,3 +1,6 @@
+import TodayHero from '../components/TodayHero'
+import {tr} from '../lib/i18n'
+import {dueOn} from '../lib/checkin'
 import { encouragement } from '../lib/coach'
 import DailyCheck from '../components/DailyCheck'
 import { ledgerDate } from '../lib/account'
@@ -9,7 +12,7 @@ import './HomeOverview.css'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
-import { t } from '../lib/i18n'
+import { t, getLang } from '../lib/i18n'
 import { Plus, Flame, Target, BarChart3, Activity, CreditCard, MessageCircle, Link2, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
 
 function getPeriod() {
@@ -18,7 +21,7 @@ function getPeriod() {
 }
 
 function formatDateLine() {
-  return new Date().toLocaleDateString('en-IN', { weekday: 'long', month: 'short', day: 'numeric', timeZone:'Asia/Kolkata' })
+  return new Date().toLocaleDateString(getLang()+'-IN', { weekday: 'long', month: 'short', day: 'numeric', timeZone:'Asia/Kolkata' })
 }
 
 export default function Home() {
@@ -75,16 +78,7 @@ export default function Home() {
   const budgetPct = income > 0 ? Math.round((expense / income) * 100) : 0
 
   const todayKey = ledgerDate(new Date())
-  const today = new Date(todayKey + 'T12:00:00Z')
-  const todayWeekday = today.toLocaleDateString('en-US', { weekday: 'long', timeZone:'UTC' })
-  const lastDayOfMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate()
-  const remindersToday = reminders.filter(r => {
-    if (!r.enabled) return false
-    if (r.freq === 'weekly') return r.weekday === todayWeekday
-    if (r.freq === 'monthly') return Math.min(r.month_date || 1, lastDayOfMonth) === today.getUTCDate()
-    if (r.freq === 'once') return r.fire_date === today.toISOString().slice(0, 10)
-    return true // daily
-  })
+  const remindersToday=reminders.filter(r=>dueOn(r,todayKey))
 
   const briefItems = []
   if (moneyLeft < 0) briefItems.push({ icon: '\u{1F534}', text: `Over budget by ₹${Math.abs(moneyLeft)} — review expenses`, to: '/expenses' })
@@ -113,15 +107,15 @@ export default function Home() {
   }
 
   const actions = [
-    { icon: <Plus size={18}/>,        label: 'Add Expense', to: '/expenses?add=1',  color: 'var(--viya-success)' },
-    { icon: <Target size={18}/>,      label: 'Goals',       to: '/goals',     color: 'var(--viya-error)' },
-    { icon: <Flame size={18}/>,       label: 'Habits',      to: '/habits',    color: 'var(--viya-gold-500)' },
-    { icon: <Bell size={18}/>,        label: 'Reminders',   to: '/reminders', color: 'var(--primary)' },
-    { icon: <CreditCard size={18}/>,  label: 'Bills',       to: '/bills',     color: 'var(--viya-warning)' },
-    { icon: <PieChart size={18}/>,    label: 'Budget',      to: '/budget',    color: '#22D3EE' },
-    { icon: <HandCoins size={18}/>,   label: 'Lending',     to: '/lending',   color: '#A78BFA' },
-    { icon: <Activity size={18}/>,    label: 'Health',      to: '/health',    color: '#FF7062' },
-    { icon: <BarChart3 size={18}/>,   label: 'Report',      to: '/report',    color: 'var(--viya-primary-400)' },
+    { icon: <Plus size={18}/>,        label:tr("Add Expense"), to: '/expenses?add=1',  color: 'var(--viya-success)' },
+    { icon: <Target size={18}/>,      label:tr("Goals"),       to: '/goals',     color: 'var(--viya-error)' },
+    { icon: <Flame size={18}/>,       label:tr("Habits"),      to: '/habits',    color: 'var(--viya-gold-500)' },
+    { icon: <Bell size={18}/>,        label:tr("Reminders"),   to: '/reminders', color: 'var(--primary)' },
+    { icon: <CreditCard size={18}/>,  label:tr("Bills"),       to: '/bills',     color: 'var(--viya-warning)' },
+    { icon: <PieChart size={18}/>,    label:tr("Budget"),      to: '/budget',    color: '#22D3EE' },
+    { icon: <HandCoins size={18}/>,   label:tr("Lending"),     to: '/lending',   color: '#A78BFA' },
+    { icon: <Activity size={18}/>,    label:tr("Health"),      to: '/health',    color: '#FF7062' },
+    { icon: <BarChart3 size={18}/>,   label:tr("Report"),      to: '/report',    color: 'var(--viya-primary-400)' },
   ]
   const unpaidBills = bills.filter(b => b.status !== 'paid')
   const reduceMotion = useReducedMotion()
@@ -167,17 +161,18 @@ export default function Home() {
             </div>
           </div>
 
+          <TodayHero remaining={moneyLeft} goal={goals.some(g=>Number(g.current_amount)<Number(g.target_amount))}/>
           <div className="home-overview">
             <button className="today-tile" onClick={()=>nav('/budget')}>
-              <span>{moneyLeft<0?'Over today’s limit':'Left today'}</span>
+              <span>{tr(moneyLeft<0?'Over today’s limit':'Left today')}</span>
               <b key={moneyLeft}>{formatINR(Math.abs(moneyLeft))}</b>
               <span className="today-meter"><i style={{width:Math.min(100,todaySpent/budget*100)+'%'}}/></span>
-              <small>{formatINR(todaySpent)} spent · {data.daily_budget?'Limit':'Default'} {formatINR(budget)}</small>
+              <small>{formatINR(todaySpent)} {tr("Spent")} · {tr(data.daily_budget?'Limit':'Default')} {formatINR(budget)}</small>
             </button>
             <button className="habit-tile" onClick={()=>nav('/habits')}>
-              <span>Today’s habits</span>
-              <b>{totalHabits ? todayDone+'/'+totalHabits : 'Start'}</b>
-              <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : 'Add a habit'}</small>
+              <span>{tr("Today’s habits")}</span>
+              <b>{totalHabits ? todayDone+'/'+totalHabits : tr('Start')}</b>
+              <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : tr('Add a habit')}</small>
             </button>
           <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
           </div>
@@ -200,7 +195,7 @@ export default function Home() {
               <span className="brief-label">
                 {period === 'morning' ? '☀️' : period === 'evening' ? '\u{1F305}' : period === 'night' ? '\u{1F319}' : '\u{1F324}️'} Daily Brief
               </span>
-              <button className="brief-viewall" onClick={() => nav('/reminders')}>Reminders {'→'}</button>
+              <button className="brief-viewall" onClick={() => nav('/reminders')}>{tr("Reminders")} {'→'}</button>
             </div>
             <div className="brief-headline">{emptyBrief ? 'Things to try' : 'Today’s updates'}</div>
             <div className="brief-list stagger">
@@ -220,11 +215,11 @@ export default function Home() {
 
           {/* Monthly Overview */}
           <div onClick={() => nav('/expenses')} className="hero-card green wealth-overview clickable">
-            <div className="stat-card-label">This month · IST</div>
+            <div className="stat-card-label">{tr("This month · IST")}</div>
             <div className="wealth-overview-top">
               <div>
                 <div className="num-l num-32">{formatINR(income)}</div>
-                <div className="wealth-income-label">Income logged</div>
+                <div className="wealth-income-label">{tr("Income logged")}</div>
               </div>
               <div className="text-right">
                 <span style={{ fontSize: 13, fontWeight: 600, color: budgetPct > 80 ? '#FFB3B3' : '#A7F3D0' }}>{income > 0 ? budgetPct + '% used' : 'No income logged'}</span>
@@ -236,7 +231,7 @@ export default function Home() {
             <div className="wealth-legend">
               <div className="wealth-legend-item">
                 <div className="wealth-legend-dot" style={{ background: '#FCA5A5' }} />
-                <span className="wealth-legend-text">Spent {formatINR(expense)}</span>
+                <span className="wealth-legend-text">{tr("Spent")} {formatINR(expense)}</span>
               </div>
               <div className="wealth-legend-item">
                 <div className="wealth-legend-dot" style={{ background: '#FDE68A' }} />
@@ -249,7 +244,7 @@ export default function Home() {
           {goals.length > 0 && (
             <div className="home-section">
               <div className="section-head">
-                <span className="title-m title-m-15">{'\u{1F3AF}'} Your Goals</span>
+                <span className="title-m title-m-15">{'\u{1F3AF}'} {tr("My goals")}</span>
                 <button className="btn-ghost body-s" onClick={() => nav('/goals')}>All Goals {'→'}</button>
               </div>
               <div className="goal-scroll">
@@ -277,7 +272,7 @@ export default function Home() {
 
           {/* Quick Actions */}
           <div className="stagger-children home-section">
-            <div className="title-m title-m-14 mb-8">{'⚡'} Quick Actions</div>
+            <div className="title-m title-m-14 mb-8">{'⚡'} {tr("Quick Actions")}</div>
             <div className="qa-grid-4">
               {actions.map((a, i) => (
                 <button key={i} onClick={() => nav(a.to)} className={`qa-btn ripple ${i === 0 ? 'highlight' : 'normal'}`}>
@@ -293,8 +288,8 @@ export default function Home() {
           {/* Recent Activity */}
           <div className="home-section-20">
             <div className="section-head">
-              <span className="title-m title-m-15">Recent Activity</span>
-              <button className="btn-ghost body-s" onClick={() => nav('/expenses')}>See All</button>
+              <span className="title-m title-m-15">{tr("Recent Activity")}</span>
+              <button className="btn-ghost body-s" onClick={() => nav('/expenses')}>{tr("See All")}</button>
             </div>
             {(data?.recent_transactions || []).slice(0, 4).map((t, i) => (
               <div key={i} className="txn-list-item" style={{ borderBottom: i < 3 ? '1px solid var(--border-light)' : 'none' }}>

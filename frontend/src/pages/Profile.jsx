@@ -1,3 +1,5 @@
+import {homeSummary,challenges} from '../lib/rhythm'
+import {tr} from '../lib/i18n'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { useApp } from '../lib/store'
@@ -31,6 +33,8 @@ function resizeImageToDataUrl(file, maxDim = 160, quality = 0.82) {
 }
 
 export default function Profile() {
+  const [languageOpen,openLanguage]=useState(false)
+  const [choice,choose]=useState(getLang)
   const { user, phone, logout, login, setUser, theme, toggleTheme } = useApp()
   const nav = useNavigate()
   const [stats, setStats] = useState({ income: 0, expenses: 0, habits: 0, goals: 0, streak: 0, chatCount: 0 })
@@ -52,20 +56,13 @@ export default function Profile() {
 
   useEffect(() => {
     if (!phone) return
-    Promise.all([
-      api.getTransactions(phone, 500),
-      api.getHabits(phone),
-      api.getGoals(phone),
-      api.getChatHistory(phone, 100),
-    ]).then(([txns, habits, goals, chats]) => {
-      const income = (txns || []).filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0)
-      const expenses = (txns || []).filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0)
-      const maxStreak = (habits || []).reduce((m, h) => Math.max(m, h.longest_streak || h.current_streak || 0), 0)
-      setStats({ income, expenses, habits: (habits || []).length, goals: (goals || []).length, streak: maxStreak, chatCount: (chats || []).length })
-      setLoading(false)
-    }).catch(() => {
-      setLoading(false)
-    })
+    api.home().then(snapshot=>{
+      const {income,expense,week}=homeSummary(snapshot)
+      const habits=snapshot.habits||[]
+      const streak=habits.reduce((m,h)=>Math.max(m,h.longest_streak||h.current_streak||0),0)
+      setStats({income,expenses:expense,goals:(snapshot.goals||[]).length,streak,
+        tasks:challenges(week,snapshot.routine.noSpend,snapshot.daily_budget||1000)})
+    }).catch(()=>setStats({unavailable:true,streak:0})).finally(()=>setLoading(false))
   }, [phone])
 
   useEffect(() => {
@@ -264,7 +261,7 @@ export default function Profile() {
             <div className="profile-phone-lg">+91 {phone}</div>
             <div className="profile-member">Member since {memberSince} · {level.label}</div>
             <button className="edit-profile-btn" onClick={() => setEditing(!editing)}>
-              {editing ? <><X size={14}/> Cancel</> : <><Edit3 size={14}/> Edit Profile</>}
+              {editing ? <><X size={14}/> {tr("Cancel")}</> : <><Edit3 size={14}/> {tr("Edit Profile")}</>}
             </button>
           </div>
 
@@ -296,7 +293,7 @@ export default function Profile() {
           {editing && (
             <div className="profile-edit-card animate-slideUp">
               <div className="edit-field">
-                <label><User size={14}/> Full Name</label>
+                <label><User size={14}/> {tr("Full Name")}</label>
                 <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Your name" />
               </div>
               <div className="edit-row">
@@ -315,100 +312,50 @@ export default function Profile() {
               </div>
               <div className="edit-row">
                 <div className="edit-field">
-                  <label><TrendingUp size={14}/> Monthly Income</label>
+                  <label><TrendingUp size={14}/> {tr("Monthly Income")}</label>
                   <input type="number" value={editForm.monthly_income} onChange={e => setEditForm({...editForm, monthly_income: e.target.value})} placeholder="35000" />
                 </div>
                 <div className="edit-field">
-                  <label><Wallet size={14}/> Daily Budget</label>
+                  <label><Wallet size={14}/> {tr("Daily Budget")}</label>
                   <input type="number" value={editForm.daily_budget} onChange={e => setEditForm({...editForm, daily_budget: e.target.value})} placeholder="1000" />
                 </div>
               </div>
               <button className="save-profile-btn" onClick={saveProfile} disabled={saving}>
-                {saving ? 'Saving...' : <><Check size={16}/> Save Changes</>}
+                {saving ? 'Saving...' : <><Check size={16}/> {tr("Save Changes")}</>}
               </button>
             </div>
           )}
 
+          {stats.unavailable?<p role="alert">Could not load this month.</p>:<>
+          <h3>{tr('This month · IST')}</h3>
           {/* Stats Grid */}
           <div className="profile-stats-grid">
             <div className="psg-card" onClick={() => nav('/expenses')}>
               <TrendingUp size={18} className="psg-icon green"/>
-              <div className="psg-val">₹{stats.income}</div>
-              <div className="psg-label">Income</div>
+              <div className="psg-val">{formatINR(stats.income)}</div>
+              <div className="psg-label">{tr("Income")}</div>
             </div>
             <div className="psg-card" onClick={() => nav('/expenses')}>
               <Wallet size={18} className="psg-icon red"/>
-              <div className="psg-val">₹{stats.expenses}</div>
-              <div className="psg-label">Expenses</div>
+              <div className="psg-val">{formatINR(stats.expenses)}</div>
+              <div className="psg-label">{tr("Expenses")}</div>
             </div>
             <div className="psg-card" onClick={() => nav('/habits')}>
               <Flame size={18} className="psg-icon orange"/>
               <div className="psg-val">{stats.streak}🔥</div>
-              <div className="psg-label">Best Streak</div>
+              <div className="psg-label">{tr("Best Streak")}</div>
             </div>
             <div className="psg-card" onClick={() => nav('/goals')}>
               <Target size={18} className="psg-icon violet"/>
               <div className="psg-val">{stats.goals}</div>
-              <div className="psg-label">Goals</div>
+              <div className="psg-label">{tr("Goals")}</div>
             </div>
           </div>
 
-          {/* Life Score Ring */}
-          {(() => {
-            const financial = Math.min(100, Math.round((stats.income > 0 ? (1 - stats.expenses / stats.income) : 0) * 100))
-            const health = Math.min(100, Math.max(0, 50))
-            const productivity = Math.min(100, stats.streak * 10 + stats.habits * 5)
-            const relationships = Math.min(100, stats.chatCount > 0 ? 60 + Math.min(stats.chatCount, 40) : 40)
-            const lifeScore = Math.round((financial + health + productivity + relationships) / 4)
-            const r = 58, circ = 2 * Math.PI * r, pct = lifeScore / 100
-
-            return (
-              <div className="life-score-card">
-                <div className="life-score-layout">
-                  {/* Animated Ring */}
-                  <div className="life-score-ring">
-                    <svg width={130} height={130} className="life-score-svg">
-                      <defs>
-                        <linearGradient id="lifeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor="#00E5B0" />
-                          <stop offset="100%" stopColor="#5514FF" />
-                        </linearGradient>
-                      </defs>
-                      <circle cx={65} cy={65} r={r} fill="none" stroke="var(--viya-neutral-100)" strokeWidth={10} />
-                      <circle cx={65} cy={65} r={r} fill="none" stroke="url(#lifeGrad)" strokeWidth={10}
-                        strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)}
-                        strokeLinecap="round" className="life-score-arc" />
-                    </svg>
-                    <div className="life-score-center">
-                      <div className="life-score-value">{lifeScore}</div>
-                      <div className="life-score-label">Life Score</div>
-                    </div>
-                  </div>
-
-                  {/* 4 Dimension Breakdown */}
-                  <div className="life-score-dimensions">
-                    {[
-                      { label: 'Financial', score: financial, color: 'var(--viya-success)' },
-                      { label: 'Health', score: health, color: '#FF7062' },
-                      { label: 'Productivity', score: productivity, color: 'var(--viya-gold-500)' },
-                      { label: 'Relationships', score: relationships, color: 'var(--viya-violet-500)' },
-                    ].map((d, i) => (
-                      <div key={i} className="life-score-bar">
-                        <div className="life-score-bar-header">
-                          <span className="life-score-bar-label">{d.label}</span>
-                          <span style={{ color: d.color }}>{d.score}%</span>
-                        </div>
-                        <div className="life-score-bar-track">
-                          <div className="life-score-bar-fill" style={{ width: `${d.score}%`, background: d.color }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )
-          })()}
-
+          <button className="viya-week-card" onClick={()=>nav('/challenges')}>
+            <strong>{tr('Last 7 days · IST')} · {tr('Challenges ↗')}</strong>
+            {stats.tasks?.map(task=><span key={task.name}>{task.name}<progress value={task.count} max={task.target}/>{task.count}/{task.target}</span>)}
+          </button></>}
           {/* User Info Cards */}
           {(user?.city || user?.age || user?.occupation) && (
             <div className="user-info-card">
@@ -480,7 +427,7 @@ export default function Profile() {
             <button className="settings-item" onClick={() => nav('/expenses')}>
               <div className="si-icon"><Smartphone size={18} /></div>
               <div className="si-info">
-                <div className="si-label">Money</div>
+                <div className="si-label">{tr("Money")}</div>
                 <div className="si-sub">Review purchases and export a month</div>
               </div>
               <ChevronRight size={16} className="si-arrow" />
@@ -500,37 +447,37 @@ export default function Profile() {
           <div className="settings-list">
             <button className="settings-item" onClick={toggleTheme}>
               <div className="si-icon">{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</div>
-              <div className="si-info"><div className="si-label">Appearance</div><div className="si-sub">{theme === 'dark' ? 'Dark mode' : 'Light mode'}</div></div>
+              <div className="si-info"><div className="si-label">{tr("Appearance")}</div><div className="si-sub">{theme === 'dark' ? 'Dark mode' : 'Light mode'}</div></div>
               <div className={`theme-toggle-pill ${theme}`}><div className="theme-toggle-dot"/></div>
             </button>
             <button className="settings-item" onClick={() => nav('/notifications')}>
               <div className="si-icon"><Bell size={18}/></div>
-              <div className="si-info"><div className="si-label">Notifications</div><div className="si-sub">Your in-app updates</div></div>
+              <div className="si-info"><div className="si-label">{tr("Notifications")}</div><div className="si-sub">Your in-app updates</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/reminders')}>
               <div className="si-icon"><Clock size={18}/></div>
-              <div className="si-info"><div className="si-label">Reminders</div><div className="si-sub">Daily, weekly & monthly</div></div>
+              <div className="si-info"><div className="si-label">{tr("Reminders")}</div><div className="si-sub">Daily, weekly & monthly</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/onboarding')}>
               <div className="si-icon"><Sparkles size={18}/></div>
-              <div className="si-info"><div className="si-label">Redo Setup</div><div className="si-sub">Change preferences</div></div>
+              <div className="si-info"><div className="si-label">{tr("Redo Setup")}</div><div className="si-sub">Change preferences</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/privacy')}>
               <div className="si-icon"><Shield size={18}/></div>
-              <div className="si-info"><div className="si-label">Privacy & Security</div><div className="si-sub">Your data is encrypted</div></div>
+              <div className="si-info"><div className="si-label">{tr("Privacy & Security")}</div><div className="si-sub">Your data is encrypted</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/help')}>
               <div className="si-icon"><HelpCircle size={18}/></div>
-              <div className="si-info"><div className="si-label">Help & Support</div><div className="si-sub">FAQs, contact us</div></div>
+              <div className="si-info"><div className="si-label">{tr("Help & Support")}</div><div className="si-sub">FAQs, contact us</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/settings')}>
               <div className="si-icon"><Settings size={18}/></div>
-              <div className="si-info"><div className="si-label">All Settings</div><div className="si-sub">Premium, referrals, notifications, delete account</div></div>
+              <div className="si-info"><div className="si-label">{tr("All Settings")}</div><div className="si-sub">Premium, referrals, notifications, delete account</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
           </div>
@@ -538,34 +485,37 @@ export default function Profile() {
           <button className="btn-secondary" onClick={()=>nav('/referral')}>Share the free Viya demo</button>
 
           {/* Language & Family */}
-          <div className="section-head" style={{marginTop:16}}><h3>More Settings</h3></div>
+          <div className="section-head" style={{marginTop:16}}><h3>{tr("More Settings")}</h3></div>
           <div className="settings-group">
-            <button className="settings-item" onClick={() => {
-              const current = getLang()
-              const idx = LANGUAGES.findIndex(l => l.code === current)
-              const nextLang = LANGUAGES[(idx + 1) % LANGUAGES.length]
-              setLang(nextLang.code)
-              setToast(`Language changed to ${nextLang.native}`)
-              setTimeout(() => setToast(''), 2500)
-              setTimeout(() => window.location.reload(), 800)
-            }}>
+            <button className="settings-item" aria-expanded={languageOpen} aria-controls="language-options" onClick={()=>{choose(getLang());openLanguage(!languageOpen)}}>
               <div className="si-icon">🌐</div>
-              <div className="si-info"><div className="si-label">{t('language')}</div><div className="si-sub">{LANGUAGES.find(l => l.code === getLang())?.native || 'English'} — tap to switch</div></div>
+              <div className="si-info"><div className="si-label">{t('language')}</div><div className="si-sub">{LANGUAGES.find(l=>l.code===getLang())?.native}</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
+            {languageOpen&&<fieldset className="language-options" id="language-options">
+              <legend>{t('language')}</legend>
+              {LANGUAGES.map(l=><label key={l.code} lang={l.code}>
+                <input type="radio" name="viyaLanguage" value={l.code} checked={choice===l.code} onChange={()=>choose(l.code)}/>
+                <strong>{l.native}</strong><small>{l.label}</small>
+              </label>)}
+              <div className="coach-pair">
+                <button className="btn-secondary" onClick={()=>openLanguage(false)}>{t('cancel')}</button>
+                <button className="btn-primary" onClick={()=>{setLang(choice);openLanguage(false)}}>{t('save')}</button>
+              </div>
+            </fieldset>}
             <button className="settings-item" onClick={() => nav('/family')}>
               <div className="si-icon">👨‍👩‍👧‍👦</div>
-              <div className="si-info"><div className="si-label">Family Mode</div><div className="si-sub">Track expenses for family members</div></div>
+              <div className="si-info"><div className="si-label">{tr("Family Mode")}</div><div className="si-sub">Track expenses for family members</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/friends')}>
               <div className="si-icon">🤝</div>
-              <div className="si-info"><div className="si-label">Friends</div><div className="si-sub">Connect & motivate each other</div></div>
+              <div className="si-info"><div className="si-label">{tr("Friends")}</div><div className="si-sub">Connect & motivate each other</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => nav('/terms')}>
               <div className="si-icon"><FileText size={18}/></div>
-              <div className="si-info"><div className="si-label">Terms of Service</div><div className="si-sub">Usage policies & guidelines</div></div>
+              <div className="si-info"><div className="si-label">{tr("Terms of Service")}</div><div className="si-sub">Usage policies & guidelines</div></div>
               <ChevronRight size={16} className="si-arrow"/>
             </button>
             <button className="settings-item" onClick={() => { setPwError(''); setPwForm({ current: '', next: '', confirm: '' }); setShowPasswordModal(true) }}>
@@ -599,7 +549,7 @@ export default function Profile() {
             </div>
           )}
 
-          <button className="logout-btn" onClick={handleLogout}><LogOut size={18}/> Sign Out</button>
+          <button className="logout-btn" onClick={handleLogout}><LogOut size={18}/> {tr("Sign Out")}</button>
 
           <div className="profile-footer">
             <p>Viya — Your AI Life & Wealth Partner</p>

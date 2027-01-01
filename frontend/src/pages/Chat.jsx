@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import { continuePlan } from '../lib/coach'
 import CoachCard from '../components/CoachCard'
 import { coachReply } from '../lib/coachReply'
@@ -196,7 +197,11 @@ export default function Chat() {
   }, [phone])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const mode=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+    if(messages.at(-1)?.draft&&!loading){
+      const row=scrollAreaRef.current?.querySelectorAll('.chat-row.assistant')
+      row?.[row.length-1]?.scrollIntoView({behavior:mode,block:'start'})
+    }else endRef.current?.scrollIntoView({behavior:mode,block:'end'})
   }, [messages, loading])
 
   const onScroll = useCallback(() => {
@@ -240,6 +245,7 @@ export default function Chat() {
     sending.current=true
     setFileNotice('')
     setInput('')
+    if(inputRef.current)inputRef.current.style.height='auto'
     setShowActions(false)
     setShowAttach(false)
 
@@ -366,7 +372,7 @@ export default function Chat() {
       </div>
 
       <nav className="coach-shortcuts" aria-label="Money coach">
-        {['Plan a purchase','My goals','Daily reminder'].map(prompt=><button key={prompt} disabled={loading} onClick={()=>sendMsg(prompt)}>{prompt}</button>)}
+        {['Plan a purchase','My goals','Daily reminder'].map(prompt=><button key={prompt} disabled={loading} onClick={()=>sendMsg(prompt)}>{tr(prompt)}</button>)}
       </nav>
       {/* Messages area */}
       <div className="chat-msgs" ref={scrollAreaRef} onScroll={onScroll}>
@@ -547,7 +553,7 @@ export default function Chat() {
           <textarea
             ref={inputRef}
             className="chat-bar-input"
-            placeholder="Ask Viya anything..."
+            placeholder={tr("Ask Viya anything...")}
             value={input}
             rows={1}
             onChange={e => { setInput(e.target.value); e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px' }}
@@ -563,7 +569,7 @@ export default function Chat() {
         </div>
 
         {input.trim() ? (
-          <button onClick={() => sendMsg()} disabled={loading} className="chat-bar-send send" aria-label="Send">
+          <button onClick={() => sendMsg()} disabled={loading} className="chat-bar-send send" aria-label={tr("Send")}>
             <Send size={18} />
           </button>
         ) : (

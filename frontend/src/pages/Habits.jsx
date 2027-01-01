@@ -1,9 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import {tr} from '../lib/i18n'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
-import { Plus, Flame, Check, Trash2, Snowflake, MessageCircle, X, Zap, Trophy, Calendar, Footprints, Droplets, ChevronRight } from 'lucide-react'
+import { Plus, Flame, Check, Trash2, MessageCircle, X, Zap, Trophy, Calendar, Footprints, Droplets, ChevronRight } from 'lucide-react'
 
 const STEPS_GOAL = 10000
 const WATER_GOAL = 8
@@ -29,29 +30,11 @@ const MILESTONES = [
   { days: 3,   emoji: '🎩', label: 'Hat-trick!',   msg: '3 days strong!' },
   { days: 7,   emoji: '⚔️', label: 'Week Warrior', msg: '7 days! Habit forming!' },
   { days: 14,  emoji: '💎', label: 'Fortnight',    msg: '14 days! Almost locked in!' },
-  { days: 21,  emoji: '🏆', label: 'Habit Formed', msg: '21 days! Science says you did it!' },
+  { days: 21,  emoji: '🏆', label: 'Habit Formed', msg: '21 days of showing up!' },
   { days: 30,  emoji: '👑', label: 'Legendary',    msg: '30 DAYS! Unstoppable!' },
-  { days: 50,  emoji: '⚡', label: 'Titanium',     msg: '50 days! Top 1%!' },
+  { days: 50,  emoji: '⚡', label: 'Titanium',     msg: '50 days of practice!' },
   { days: 100, emoji: '🌟', label: 'Century',      msg: '100 days! Hall of Fame!' },
 ]
-
-const MAX_FREEZES = 2
-
-function getFreezeKey() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`
-}
-
-function loadFreeze() {
-  try {
-    const raw = localStorage.getItem('mv_freeze')
-    if (!raw) return { month: getFreezeKey(), used: 0, frozen: {} }
-    const d = JSON.parse(raw)
-    return d.month !== getFreezeKey() ? { month: getFreezeKey(), used: 0, frozen: {} } : d
-  } catch { return { month: getFreezeKey(), used: 0, frozen: {} } }
-}
-
-function saveFreeze(d) { localStorage.setItem('mv_freeze', JSON.stringify(d)) }
 
 // SVG ring for streak
 function StreakRing({ pct, streak, icon, done }) {
@@ -92,9 +75,7 @@ export default function Habits() {
   const [showAdd, setShowAdd] = useState(false)
   const [custom, setCustom] = useState('')
   const [toast, setToast] = useState(null)
-  const [freezePrompt, setFreezePrompt] = useState(null)
   const [celebration, setCelebration] = useState(null)
-  const [freeze, setFreeze] = useState(loadFreeze)
   const [tab, setTab] = useState('today') // 'today' | 'all'
 
   // Steps & water are daily vitals just like any other habit check-in, so they're
@@ -134,11 +115,16 @@ export default function Habits() {
     loadData()
   }
 
+  const pending=useRef(false)
   const toggleCheckin = async (habitId) => {
+    if(pending.current)return
+    pending.current=true
     const result = await api.checkinHabit(habitId, phone)
+    pending.current=false
+    if(!result){showT('Check-in unconfirmed. Refreshing your records.','warn');return loadData()}
     const habit = habits.find(h => h.id === habitId)
     if (result.checked) {
-      const newStreak = (habit?.current_streak || 0) + 1
+      const newStreak = result.streak
       setCheckins(prev => ({ ...prev, [habitId]: true }))
       const milestone = MILESTONES.find(m => m.days === newStreak)
       if (milestone) {
@@ -162,40 +148,29 @@ export default function Habits() {
 
   const removeHabit = async (id) => {
     if (!confirm('Remove this habit? Your streak will be lost.')) return
-    await api.deleteHabit(id)
+    if(!await api.deleteHabit(id))return showT('Could not remove habit','warn')
     showT('Habit removed', 'warn')
     loadData()
   }
 
-  const addWater = async () => {
-    const next = vitals.water_glasses + 1
-    setVitals(v => ({ ...v, water_glasses: next }))
-    const ok = await api.upsertHealthLog(phone, { water_glasses: next })
-    if (!ok) { showT('Save failed', 'warn'); return }
-    showT(`💧 +1 glass (${next} today)`)
+  const saveVital=async (field,delta)=>{
+    if(pending.current)return
+    pending.current=true
+    try{
+      const updated=await api.upsertHealthLog(phone,{[field]:Number(vitals[field]||0)+delta})
+      if(!updated?.id)return showT('Save failed','warn')
+      setVitals({steps:updated.steps||0,water_glasses:updated.water_glasses||0})
+      showT(field==='steps'?'+1,000 steps':'+1 glass')
+    }finally{pending.current=false}
   }
+  const addWater=()=>saveVital('water_glasses',1)
+  const addSteps=()=>saveVital('steps',1000)
 
-  const addSteps = async () => {
-    const next = vitals.steps + 1000
-    setVitals(v => ({ ...v, steps: next }))
-    const ok = await api.upsertHealthLog(phone, { steps: next })
-    if (!ok) { showT('Save failed', 'warn'); return }
-    showT(`🏃 +1,000 steps (${next.toLocaleString('en-IN')} today)`)
-  }
-
-  const useFreeze = (habitId, habitName, habitIcon) => {
-    const newFreeze = { ...freeze, used: freeze.used + 1, frozen: { ...freeze.frozen, [habitId]: true } }
-    setFreeze(newFreeze); saveFreeze(newFreeze)
-    setFreezePrompt(null)
-    showT(`🧊 Streak frozen for ${habitName}! Protected for today.`)
-  }
-
-  const doneCount = Object.keys(checkins).length
+  const doneCount = habits.filter(h=>checkins[h.id]).length
   const totalCount = habits.length
   const bestStreak = habits.reduce((s, h) => Math.max(s, h.longest_streak || 0), 0)
   const totalStreak = habits.reduce((s, h) => s + (h.current_streak || 0), 0)
   const progressPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0
-  const freezesLeft = MAX_FREEZES - freeze.used
 
   const getMotivation = () => {
     if (totalCount === 0) return null
@@ -230,28 +205,7 @@ export default function Habits() {
         )}
       </AnimatePresence>
 
-      {/* Freeze Prompt */}
-      <AnimatePresence>
-        {freezePrompt && (
-          <motion.div className="modal-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="hb-freeze-modal" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}>
-              <div className="hb-freeze-icon">🧊</div>
-              <div className="hb-freeze-title">Use Streak Freeze?</div>
-              <div className="hb-freeze-habit">{freezePrompt.habitIcon} {freezePrompt.habitName}</div>
-              <div className="hb-freeze-desc">
-                Protect your streak for today without checking in.<br/>
-                You have <strong style={{color:'#38bdf8'}}>{freezesLeft} freeze{freezesLeft !== 1 ? 's' : ''}</strong> left this month.
-              </div>
-              <div className="hb-freeze-btns">
-                <button className="btn-secondary" onClick={() => setFreezePrompt(null)}>Cancel</button>
-                <button className="hb-freeze-confirm" onClick={() => useFreeze(freezePrompt.habitId, freezePrompt.habitName, freezePrompt.habitIcon)}>
-                  🧊 Use Freeze
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
 
       {/* Celebration */}
       <AnimatePresence>
@@ -274,7 +228,7 @@ export default function Habits() {
             onClick={e => e.target === e.currentTarget && setShowAdd(false)}>
             <motion.div className="hb-add-modal" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }}>
               <div className="hb-add-header">
-                <span className="hb-add-title">Add Habit</span>
+                <span className="hb-add-title">{tr("Add Habit")}</span>
                 <button className="modal-close" onClick={() => setShowAdd(false)}><X size={18}/></button>
               </div>
 
@@ -287,7 +241,7 @@ export default function Habits() {
                   onKeyDown={e => e.key === 'Enter' && addHabit(custom, '✅')}
                   autoFocus
                 />
-                <button className="btn-primary hb-custom-add" onClick={() => addHabit(custom, '✅')}>Add</button>
+                <button className="btn-primary hb-custom-add" onClick={() => addHabit(custom, '✅')}>{tr("Add")}</button>
               </div>
 
               <div className="hb-presets-label">Or pick a preset:</div>
@@ -337,15 +291,15 @@ export default function Habits() {
             <div className="hb-hero-right">
               <div className="hb-hero-stat">
                 <div className="hb-hero-stat-val" style={{color:'#FF9500'}}>{bestStreak}<span className="hb-hero-stat-unit">d</span></div>
-                <div className="hb-hero-stat-label">Best Streak</div>
+                <div className="hb-hero-stat-label">{tr("Best Streak")}</div>
               </div>
               <div className="hb-hero-stat">
                 <div className="hb-hero-stat-val" style={{color:'#7C6AF9'}}>{totalStreak}</div>
-                <div className="hb-hero-stat-label">Total Days</div>
+                <div className="hb-hero-stat-label">Streak days</div>
               </div>
               <div className="hb-hero-stat">
-                <div className="hb-hero-stat-val" style={{color:'#38bdf8'}}>{freezesLeft}</div>
-                <div className="hb-hero-stat-label">Freezes Left</div>
+                <div className="hb-hero-stat-val" style={{color:'#38bdf8'}}>{totalCount-doneCount}</div>
+                <div className="hb-hero-stat-label">Remaining</div>
               </div>
             </div>
           </motion.div>
@@ -356,7 +310,7 @@ export default function Habits() {
               <Footprints size={16} color="#FF7062" />
               <div className="hb-vital-body">
                 <div className="hb-vital-val">{vitals.steps.toLocaleString('en-IN')}<span className="hb-vital-goal"> / {STEPS_GOAL.toLocaleString('en-IN')}</span></div>
-                <div className="hb-vital-label">Steps</div>
+                <div className="hb-vital-label">{tr("Steps")}</div>
               </div>
               <span className="hb-vital-add">+1k</span>
             </button>
@@ -364,7 +318,7 @@ export default function Habits() {
               <Droplets size={16} color="#38bdf8" />
               <div className="hb-vital-body">
                 <div className="hb-vital-val">{vitals.water_glasses}<span className="hb-vital-goal"> / {WATER_GOAL} glasses</span></div>
-                <div className="hb-vital-label">Water</div>
+                <div className="hb-vital-label">{tr("Water")}</div>
               </div>
               <span className="hb-vital-add">+1</span>
             </button>
@@ -413,7 +367,7 @@ export default function Habits() {
           {habits.length === 0 ? (
             <motion.div initial={{opacity:0}} animate={{opacity:1}} className="hb-empty">
               <div className="hb-empty-icon">🌱</div>
-              <div className="hb-empty-title">No habits yet</div>
+              <div className="hb-empty-title">{tr("No habits yet")}</div>
               <div className="hb-empty-sub">Start small — even one habit changes everything.</div>
               <button className="btn-primary mt-16" onClick={() => setShowAdd(true)}>
                 <Plus size={15}/> Add Your First Habit
@@ -423,7 +377,6 @@ export default function Habits() {
             <div className="hb-list">
               {habits.map((h, i) => {
                 const done = !!checkins[h.id]
-                const frozen = !!freeze.frozen[h.id]
                 const streak = h.current_streak || 0
                 const longestStreak = h.longest_streak || 0
                 const pct = longestStreak > 0 ? Math.min(Math.round((streak / longestStreak) * 100), 100) : (streak > 0 ? 100 : 0)
@@ -434,8 +387,8 @@ export default function Habits() {
                     initial={{ opacity: 0, x: -12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.04 }}
-                    className={`hb-item ${done ? 'done' : ''} ${frozen ? 'frozen' : ''}`}
-                    onClick={() => !frozen && toggleCheckin(h.id)}
+                    className={`hb-item ${done ? 'done' : ''}`}
+                    onClick={() => toggleCheckin(h.id)}
                   >
                     {/* Ring + icon */}
                     <StreakRing pct={pct} streak={streak} icon={h.icon || '✅'} done={done} />
@@ -445,24 +398,18 @@ export default function Habits() {
                       <div className="hb-item-name">{h.name}</div>
                       <div className="hb-item-meta">
                         {streak > 0 && <span className="hb-streak-pill"><Flame size={10} color="#FF9500" />{streak}d streak</span>}
-                        {frozen && <span className="hb-freeze-pill">🧊 Frozen</span>}
-                        {!done && !frozen && <span className="hb-pending-pill">Pending</span>}
+                        {!done && <span className="hb-pending-pill">Pending</span>}
                         {done && <span className="hb-done-pill">✓ Done</span>}
                       </div>
                     </div>
 
                     {/* Check button */}
-                    <div className={`hb-check-btn ${done ? 'checked' : ''}`} onClick={e => { e.stopPropagation(); if (!frozen) toggleCheckin(h.id) }}>
+                    <button aria-pressed={done} aria-label={h.name} className={`hb-check-btn ${done ? 'checked' : ''}`} onClick={e => { e.stopPropagation(); toggleCheckin(h.id) }}>
                       {done ? <Check size={16} strokeWidth={3} /> : <Plus size={16} />}
-                    </div>
+                    </button>
 
                     {/* Actions */}
                     <div className="hb-item-actions" onClick={e => e.stopPropagation()}>
-                      {!done && !frozen && freezesLeft > 0 && (
-                        <button className="hb-action-btn freeze" onClick={() => setFreezePrompt({ habitId: h.id, habitName: h.name, habitIcon: h.icon })} title="Freeze streak">
-                          <Snowflake size={13} />
-                        </button>
-                      )}
                       <button className="hb-action-btn delete" onClick={() => removeHabit(h.id)} title="Remove habit">
                         <Trash2 size={13} />
                       </button>

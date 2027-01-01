@@ -1,3 +1,4 @@
+import {streakDays} from './checkin'
 import { viyaFetch } from '../lib/platform'
 import { ledgerDate, cleanPhone, sessionHeaders, monthWindow, validAmount } from './account'
 
@@ -85,6 +86,7 @@ export const api = {
     if (!validAmount(target) || (saved !== 0 && !validAmount(saved)) || Number(saved) >= Number(target)) return null
     return insert('goals', { phone, name, icon: icon || '🎯', target_amount: target, deadline: deadline || null, current_amount: saved, status: 'active', priority: 'medium' })
   },
+  correctGoal:(g,name,target_amount)=>update('goals','id=eq.'+g.id+'&status=eq.active&current_amount=eq.'+Number(g.current_amount),{name,target_amount}),
   async updateGoal(id, data) { return update('goals', `id=eq.${id}`, data) },
   async deleteGoal(id) { return remove('goals', `id=eq.${id}`) },
   async addToGoal(id, amount, snapshot) {
@@ -116,34 +118,21 @@ export const api = {
   },
   async checkinHabit(habitId, phone) {
     const today = ledgerDate(new Date())
-    const existing = await query('habit_checkins', `?habit_id=eq.${habitId}&checked_date=eq.${today}&select=*`)
-    if (existing.length) {
-      await remove('habit_checkins', `habit_id=eq.${habitId}&checked_date=eq.${today}`)
-      const streak = await this._calcStreak(habitId)
-      await update('habits', `id=eq.${habitId}`, { current_streak: streak })
-      return { checked: false }
-    }
-    await insert('habit_checkins', { habit_id: habitId, phone, checked_date: today, status: 'done' })
-    const streak = await this._calcStreak(habitId)
-    const habits = await query('habits', `?id=eq.${habitId}&select=*`)
-    const longestStreak = Math.max(streak, habits[0]?.longest_streak || 0)
-    await update('habits', `id=eq.${habitId}`, { current_streak: streak, longest_streak: longestStreak, last_completed: today })
-    return { checked: true }
-  },
-  async _calcStreak(habitId) {
-    const checkins = await query('habit_checkins', `?habit_id=eq.${habitId}&select=checked_date&order=checked_date.desc&limit=60`)
-    if (!checkins.length) return 0
-    let streak = 0
-    const today = new Date()
-    for (let i = 0; i < 60; i++) {
-      const d = new Date(today)
-      d.setDate(d.getDate() - i)
-      const ds = ledgerDate(d)
-      if (checkins.some(c => c.checked_date === ds)) streak++
-      else if (i > 0) break
-      else continue
-    }
-    return streak
+    try{
+      const where='habit_id=eq.'+habitId+'&checked_date=eq.'+today
+      const existing=await rows('habit_checkins','GET',where)
+      const checked=!existing.length
+      const result=checked?await insert('habit_checkins',{habit_id:habitId,phone,checked_date:today,status:'done'}):await remove('habit_checkins',where)
+      if(!result)return null
+      const [entries,habit]=await Promise.all([
+        rows('habit_checkins','GET','habit_id=eq.'+habitId+'&select=checked_date&order=checked_date.desc&limit=1000'),
+        rows('habits','GET','id=eq.'+habitId)
+      ])
+      if(!habit[0])return null
+      const streak=streakDays(entries)
+      const saved=await update('habits','id=eq.'+habitId,{current_streak:streak,longest_streak:Math.max(streak,habit[0].longest_streak||0),last_completed:entries[0]?.checked_date||null})
+      return saved?{checked,streak}:null
+    }catch{return null}
   },
 
   async getNotifications(phone) { return query('notifications', `?${phoneFilter(phone)}&select=*&order=created_at.desc&limit=20`) },
@@ -199,7 +188,7 @@ export const api = {
   },
   async upsertHealthLog(phone, data) { return upsert('health_logs', { phone, log_date: ledgerDate(new Date()), ...data }, 'phone,log_date') },
   async getHealthHistory(phone, days = 30) {
-    const since = new Date(Date.now() - days * 86400000).toISOString().split('T')[0]
+    const since = ledgerDate(new Date(Date.now() - (days-1)*86400000))
     return query('health_logs', `?${phoneFilter(phone)}&log_date=gte.${since}&select=*&order=log_date.desc`)
   },
 

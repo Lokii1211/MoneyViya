@@ -1,3 +1,4 @@
+import {tr} from '../lib/i18n'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -426,7 +427,7 @@ export default function Wealth() {
               onChange={e => setGoalForm({ ...goalForm, deadline: e.target.value })} />
           </div>
           <button className="btn-primary full" onClick={handleAddGoal} disabled={goalSaving} style={{ marginTop: 4 }}>
-            {goalSaving ? 'Saving…' : <><Target size={14} /> Create Goal</>}
+            {goalSaving ? 'Saving…' : <><Target size={14} /> {tr("Create Goal")}</>}
           </button>
         </div>
       </div>
@@ -438,10 +439,10 @@ export default function Wealth() {
       {/* Header */}
       <div className="page-header">
         <div>
-          <h2>Wealth</h2>
+          <h2>{tr("Wealth")}</h2>
           <p className="body-s text-secondary">Grow your money smartly</p>
         </div>
-        <button className="pill-btn active" onClick={() => nav('/chat?q=investment+advice')}>Ask Viya</button>
+        <button className="pill-btn active" onClick={() => nav('/chat?q=investment+advice')}>{tr("Ask Viya")}</button>
       </div>
 
       {/* Track Portfolio — action buttons (no broker redirects to chat) */}
