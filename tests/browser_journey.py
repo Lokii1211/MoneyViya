@@ -494,6 +494,11 @@ with sync_playwright() as pw:
         tools.get_by_role('button',name='Reset',exact=True).click()
         tools.get_by_role('button',name='Save',exact=True).click()
         expect(tools.get_by_role('button',name='Insights')).to_be_visible()
+        for path in ('/insights','/predictions'):
+            page.goto(ROOT+path)
+            expect(page.locator('.month-focus')).to_be_visible()
+            expect(page.locator('.spending-groups details').first).to_be_visible()
+            screen('monthly-'+path[1:])
         for width in (320,390,768,1280):
             page.set_viewport_size(dict(width=width,height=820))
             page.goto(ROOT+'/')

@@ -2,7 +2,7 @@ import { sectionFor } from '../lib/presentation'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Home, AlarmClock, Wallet, Flame, User, Bell, Search, MessageCircle, ChartPie, Target, Settings } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useNotificationStore } from '../stores'
 import { useHaptics } from '../hooks/useHaptics'
 import { t, getLang, tr } from '../lib/i18n'
@@ -52,6 +52,7 @@ function AnimatedTabBar() {
 }
 
 export default function Layout() {
+  const reduced = useReducedMotion()
   const [lang,language]=useState(getLang)
   useEffect(()=>{
     document.documentElement.lang=lang
@@ -121,18 +122,15 @@ export default function Layout() {
       </header>}
 
       <main className="app-main" ref={mainRef} id="main-content" role="main">
-        <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname+'-'+lang}
-            initial={{ opacity: 0, y: 8 }}
+            initial={reduced ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
             style={{ width: '100%', minHeight: '100%' }}
           >
             <Outlet />
           </motion.div>
-        </AnimatePresence>
       </main>
 
       <AnimatedTabBar />

@@ -143,3 +143,22 @@ html[data-accent] .app-shell {
     @keyframes section-in { from { opacity:.6;translate:0 9px } to { opacity:1;translate:0 0 } }
   }
 }
+
+.month-review { display:grid;gap:14px;overflow-wrap:anywhere }
+.month-review :is(header,nav) { display:flex;align-items:center;gap:12px;flex-wrap:wrap }
+.month-review h1 { font:750 24px var(--brand) }
+.month-review h2 { font:700 16px/1.45 var(--brand);margin:0 }
+.month-review article,.month-focus { padding:18px;border:1px solid var(--line);border-radius:20px;background:var(--panel);min-width:0 }
+.month-review p { line-height:1.55;font-size:14px;margin:8px 0 0;color:var(--muted) }
+.month-review .month-focus { background:var(--gradient-primary);color:white;padding:24px }
+.month-focus strong { font:750 clamp(1.6rem,6vw,2.6rem)/1.4 var(--brand);display:block;letter-spacing:-.04em }
+.month-review .month-focus p { color:white }
+.month-pair { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px }
+.month-pair article { display:flex;flex-direction:column;gap:12px;justify-content:space-between }
+.month-pair span { color:var(--muted);font-size:13px }
+.month-pair b { font-size:20px;font-variant-numeric:tabular-nums }
+.month-review :is(summary,a) { display:block;cursor:pointer;min-height:44px;padding-block:12px;font:600 14px/1.5 var(--font) }
+.month-review summary { display:list-item }
+.month-review meter { display:block;width:100%;height:12px;margin-top:6px }
+.month-review a { color:var(--interactive);display:inline-flex;align-items:center;gap:5px }
+.month-review details { margin-top:6px;border-top:1px solid var(--line) }
