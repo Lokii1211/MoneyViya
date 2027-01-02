@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { BudgetRing } from '../components/TodayPanel'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Coffee, Utensils, Bus, RotateCcw, Check, Wallet, Goal, Bell } from 'lucide-react'
 import { formatINR } from '../lib/utils'
@@ -71,7 +72,7 @@ export default function Landing() {
     setSample(samples.findIndex((_, i) => !next.includes(i)))
   }
   return <div ref={root} className="welcome">
-    <header><Link className="viya-brand" to="/"><img src="/logo-192.png" alt=""/>Viya</Link>
+    <header><Link className="viya-brand" to="/"><img src="/logo-192.png?v=510" alt=""/>Viya</Link>
       <nav><a href="/seven-day-challenge.html">7-day challenge</a><a href="#how">How it works</a><a href="#questions">FAQ</a><Link className="viya-login" to="/auth">Sign in <ArrowUpRight size={16}/></Link></nav>
     </header>
     <main id="main-content">
@@ -92,7 +93,7 @@ export default function Landing() {
           <div className="viya-sheet">
             <div className="viya-demo-head"><strong>Try a sample day</strong><span>Demo only</span></div>
             <div className="viya-balance">
-              <span>Left today</span>
+              <BudgetRing spent={spent} budget={500}/><span>Left today</span>
               <strong aria-live="polite"><span key={spent}>{formatINR(500 - spent)}</span></strong>
               <div className="viya-rail"><i style={{width: spent / 5 + '%'}}/></div>
               <div className="viya-meta"><span>{formatINR(spent)} spent</span><span>₹500 budget</span></div>

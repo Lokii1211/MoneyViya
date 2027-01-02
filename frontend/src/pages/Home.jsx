@@ -1,27 +1,23 @@
-import TodayHero from '../components/TodayHero'
+import HomeTools from '../components/HomeTools'
+import TodayPanel from '../components/TodayPanel'
 import {tr} from '../lib/i18n'
 import {dueOn} from '../lib/checkin'
 import { encouragement } from '../lib/coach'
 import DailyCheck from '../components/DailyCheck'
 import { ledgerDate,validAmount } from '../lib/account'
-import { homeSummary, goalPlan } from '../lib/rhythm'
+import { homeSummary } from '../lib/rhythm'
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import './HomeOverview.css'
 import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
-import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
-import { t, getLang } from '../lib/i18n'
-import { Plus, Flame, Target, BarChart3, Activity, CreditCard, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
+import { getCurrentFestival, formatINR } from '../lib/utils'
+import { Flame, ChevronRight } from 'lucide-react'
 
 function getPeriod() {
   const h = new Date(Date.now() + 330*60000).getUTCHours()
   if (h < 5) return 'night'; if (h < 12) return 'morning'; if (h < 17) return 'afternoon'; if (h < 21) return 'evening'; return 'night'
-}
-
-function formatDateLine() {
-  return new Date().toLocaleDateString(getLang()+'-IN', { weekday: 'long', month: 'short', day: 'numeric', timeZone:'Asia/Kolkata' })
 }
 
 export default function Home() {
@@ -106,24 +102,13 @@ export default function Home() {
     briefItems.push({ icon: '🎯', text: 'Review your daily spending limit', to: '/budget' })
   }
 
-  const actions = [
-    { icon: <Plus size={18}/>,        label:tr("Add Expense"), to: '/expenses?add=1',  color: 'var(--viya-success)' },
-    { icon: <Target size={18}/>,      label:tr("Goals"),       to: '/goals',     color: 'var(--viya-error)' },
-    { icon: <Flame size={18}/>,       label:tr("Habits"),      to: '/habits',    color: 'var(--viya-gold-500)' },
-    { icon: <Bell size={18}/>,        label:tr("Reminders"),   to: '/reminders', color: 'var(--primary)' },
-    { icon: <CreditCard size={18}/>,  label:tr("Bills"),       to: '/bills',     color: 'var(--viya-warning)' },
-    { icon: <PieChart size={18}/>,    label:tr("Budget"),      to: '/budget',    color: '#22D3EE' },
-    { icon: <HandCoins size={18}/>,   label:tr("Lending"),     to: '/lending',   color: '#A78BFA' },
-    { icon: <Activity size={18}/>,    label:tr("Health"),      to: '/health',    color: '#FF7062' },
-    { icon: <BarChart3 size={18}/>,   label:tr("Report"),      to: '/report',    color: 'var(--viya-primary-400)' },
-  ]
   const unpaidBills = bills.filter(b => b.status !== 'paid')
   const reduceMotion = useReducedMotion()
   const anim = (d) => reduceMotion ? {initial:false} : ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay: d } })
 
   return (
     <>
-    <div className="page page-padded">
+    <div className="page page-padded home-page">
       {failed ? <div role="alert" className="card">We couldn’t load your totals. <button className="btn-secondary" onClick={() => location.reload()}>Retry</button></div> : loading ? (
         <div>
           <motion.div {...anim(0)} className="home-greeting">
@@ -148,36 +133,15 @@ export default function Home() {
         </div>
       ) : (
         <>
-          {/* Greeting */}
-          <div className="home-greeting">
-            <div className="avatar">
-              {localStorage.getItem('mv_avatar')?.startsWith('data:image')
-                ? <img src={localStorage.getItem('mv_avatar')} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 'inherit' }} />
-                : localStorage.getItem('mv_avatar') || name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div className="home-greeting-name">{t(getGreetingKey())}, {name.split(' ')[0]}! {getGreetingEmoji()}</div>
-              <div className="body-s text-secondary">{formatDateLine()}</div>
-            </div>
-          </div>
-
-          <TodayHero remaining={moneyLeft} goal={goals.some(g=>Number(g.current_amount)<Number(g.target_amount))}/>
-          <div className="home-overview">
-            <button className="today-tile" onClick={()=>nav('/budget')}>
-              {budget===null?<><span>{tr('Spent')}</span><b>{formatINR(todaySpent)}</b><small>{tr('Daily Budget')} →</small></>:<>
-              <span>{tr(moneyLeft<0?'Over today’s limit':'Left today')}</span>
-              <b key={moneyLeft}>{formatINR(Math.abs(moneyLeft))}</b>
-              <span className="today-meter"><i style={{width:Math.min(100,todaySpent/budget*100)+'%'}}/></span>
-              <small>{formatINR(todaySpent)} {tr("Spent")} · {tr(data.daily_budget?'Limit':'Default')} {formatINR(budget)}</small>
-              </>}
-            </button>
-            <button className="habit-tile" onClick={()=>nav('/habits')}>
-              <span>{tr("Today’s habits")}</span>
-              <b className={totalHabits?"":"habit-start"}>{totalHabits ? todayDone+'/'+totalHabits : tr('Start')}</b>
-              <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : tr('Add a habit')}</small>
-            </button>
+          <TodayPanel name={name} phone={phone} data={data} income={income} budget={budget}
+            spent={todaySpent} left={moneyLeft} savings={savings} tip={briefItems[0]}
+            goal={goals.find(g=>Number(g.current_amount)<Number(g.target_amount))}/>
+          <button className="pane habit-tile" onClick={()=>nav('/habits')}>
+            <Flame size={18}/> {tr("Today’s habits")}
+            <b>{totalHabits ? todayDone+'/'+totalHabits : tr('Add a habit')}</b>
+          </button>
+          <HomeTools/>
           <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
-          </div>
 
           {/* Festival banner */}
           {festival && (
@@ -240,76 +204,6 @@ export default function Home() {
                 <span className="wealth-legend-text">Net {formatINR(savings)}</span>
               </div>
             </div>
-          </div>
-
-          {/* Goals */}
-          {goals.length > 0 && (
-            <div className="home-section">
-              <div className="section-head">
-                <span className="title-m title-m-15">{'\u{1F3AF}'} {tr("My goals")}</span>
-                <button className="btn-ghost body-s" onClick={() => nav('/goals')}>{tr("Goals")} {'→'}</button>
-              </div>
-              <div className="goal-scroll">
-                {goals.slice(0, 4).map((g, i) => {
-                  const pct = goalPlan(g).percent
-                  return (
-                    <div key={i} onClick={() => nav('/goals')} className="card goal-scroll-card clickable">
-                      <div className="goal-header-row">
-                        <span className="goal-icon-lg">{g.icon || '\u{1F3AF}'}</span>
-                        <span className="goal-name-text">{g.name}</span>
-                      </div>
-                      <div className="progress-bar mb-8" style={{ height: 6 }}>
-                        <div className="progress-fill" style={{ width: pct + '%' }} />
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="body-s text-secondary">₹{Number(g.current_amount)} / ₹{Number(g.target_amount)}</span>
-                        <span className="goal-pct-text num-s">{pct}%</span>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Quick Actions */}
-          <div className="stagger-children home-section">
-            <div className="title-m title-m-14 mb-8">{'⚡'} {tr("Quick Actions")}</div>
-            <div className="qa-grid-4">
-              {actions.map((a, i) => (
-                <button key={i} onClick={() => nav(a.to)} className={`qa-btn ripple ${i === 0 ? 'highlight' : 'normal'}`}>
-                  <div className="qa-icon-wrap" style={i !== 0 ? { background: a.color + '15', color: a.color } : undefined}>
-                    {a.icon}
-                  </div>
-                  <span className="qa-btn-label">{a.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Recent Activity */}
-          <div className="home-section-20">
-            <div className="section-head">
-              <span className="title-m title-m-15">{tr("Recent Activity")}</span>
-              <button className="btn-ghost body-s" onClick={() => nav('/expenses')}>{tr("See All")}</button>
-            </div>
-            {(data?.recent_transactions || []).slice(0, 4).map((t, i) => (
-              <div key={i} className="txn-list-item" style={{ borderBottom: i < 3 ? '1px solid var(--border-light)' : 'none' }}>
-                <div className={`txn-icon-box ${t.type}`}>{t.type === 'income' ? '\u{1F4B0}' : '\u{1F6D2}'}</div>
-                <div className="flex-1">
-                  <div className="txn-desc">{t.description || t.category}</div>
-                  <div className="body-s text-secondary">{t.category}</div>
-                </div>
-                <div className="num-s" style={{ color: t.type === 'income' ? 'var(--viya-success)' : 'var(--viya-error)', fontWeight: 600 }}>
-                  {t.type === 'income' ? '+' : '-'}₹{Number(t.amount)}
-                </div>
-              </div>
-            ))}
-            {(!data?.recent_transactions?.length) && (
-              <div className="empty-txn card" style={{ textAlign: 'center', padding: '24px 16px', opacity: 0.7 }}>
-                No transactions yet — say "spent 500 on food" to Viya to start tracking.
-              </div>
-            )}
           </div>
 
           {/* Upcoming Bills */}

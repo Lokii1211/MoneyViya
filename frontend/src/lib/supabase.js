@@ -34,6 +34,14 @@ async function signIn(action, phone, password, name, source) {
 }
 
 export const api = {
+  async searchRecords(phone) {
+    const owner = phoneFilter(phone)
+    return Promise.all([
+      rows('transactions', 'GET', owner + '&order=created_at.desc&limit=200'),
+      rows('goals', 'GET', owner + '&status=eq.active&select=*&order=created_at.desc'),
+      rows('habits', 'GET', owner + '&select=*&order=created_at.asc'),
+    ])
+  },
   login: (phone, password) => signIn('login', phone, password),
   register: (phone, password, name, source) => signIn('register', phone, password, name, source),
   home: () => call({action:'home'}).then(r=>r.dashboard),
@@ -240,6 +248,9 @@ export const api = {
   deleteBill: (id,due)=>remove('bills_and_dues','id=eq.'+id+(due?'&due_date=eq.'+due:'')),
   async markBillPaid(id) { return update('bills_and_dues', `id=eq.${id}`, { status: 'paid', last_paid_at: new Date().toISOString() }) },
 
+  async investmentSnapshot(phone) {
+    return rows('investments','GET',phoneFilter(phone)+'&select=*&order=created_at.desc')
+  },
   async getInvestments(phone) { return query('investments', `?${phoneFilter(phone)}&select=*&order=created_at.desc`) },
   async addInvestment(phone, data) { return insert('investments', { phone, ...data }) },
   async updateInvestment(id, data) { return update('investments', `id=eq.${id}`, data) },

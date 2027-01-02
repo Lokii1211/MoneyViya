@@ -1,3 +1,4 @@
+import Appearance from '../components/Appearance'
 import {homeSummary,challenges} from '../lib/rhythm'
 import {tr} from '../lib/i18n'
 import { useState, useEffect } from 'react'
@@ -6,7 +7,7 @@ import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { formatINR } from '../lib/utils'
 import { useNavigate } from 'react-router-dom'
-import { LogOut, Moon, Sun, Shield, Bell, HelpCircle, ChevronRight, ChevronDown, Target, Flame, Wallet, TrendingUp, Edit3, Check, X, MapPin, Briefcase, Calendar, User, Sparkles, Star, Award, Crown, Clock, FileText, Lock, Smartphone, Mail, ImageUp, Settings } from 'lucide-react'
+import { LogOut, Shield, Bell, HelpCircle, ChevronRight, ChevronDown, Target, Flame, Wallet, TrendingUp, Edit3, Check, X, MapPin, Briefcase, Calendar, User, Sparkles, Star, Award, Crown, Clock, FileText, Lock, Smartphone, Mail, ImageUp, Settings } from 'lucide-react'
 import { LANGUAGES, setLang, t, getLang } from '../lib/i18n'
 
 const AVATARS = ['😎','🦊','🐱','🐶','🦁','🐼','🐨','🦄','🐸','🐵','🦋','🌺','🌈','⭐','🔥','💎','🎯','🚀','🎓','💼']
@@ -35,7 +36,7 @@ function resizeImageToDataUrl(file, maxDim = 160, quality = 0.82) {
 export default function Profile() {
   const [languageOpen,openLanguage]=useState(false)
   const [choice,choose]=useState(getLang)
-  const { user, phone, logout, login, setUser, theme, toggleTheme } = useApp()
+  const { user, phone, logout, login, setUser } = useApp()
   const nav = useNavigate()
   const [stats, setStats] = useState({ income: 0, expenses: 0, goals: 0, streak: 0 })
   const [loading, setLoading] = useState(true)
@@ -445,11 +446,7 @@ export default function Profile() {
 
           {/* Settings */}
           <div className="settings-list">
-            <button className="settings-item" onClick={toggleTheme}>
-              <div className="si-icon">{theme === 'dark' ? <Sun size={18}/> : <Moon size={18}/>}</div>
-              <div className="si-info"><div className="si-label">{tr("Appearance")}</div><div className="si-sub">{theme === 'dark' ? 'Dark mode' : 'Light mode'}</div></div>
-              <div className={`theme-toggle-pill ${theme}`}><div className="theme-toggle-dot"/></div>
-            </button>
+            <Appearance compact/>
             <button className="settings-item" onClick={() => nav('/notifications')}>
               <div className="si-icon"><Bell size={18}/></div>
               <div className="si-info"><div className="si-label">{tr("Notifications")}</div><div className="si-sub">Your in-app updates</div></div>

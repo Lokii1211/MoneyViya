@@ -41,11 +41,15 @@ function txnName(t) {
 export default function Expenses() {
   const { phone, user } = useApp()
   const nav = useNavigate()
-  const repeat = useLocation().state?.repeat
+  const route = useLocation()
+  const repeat = route.state?.repeat
   const toast = useToast()
   const [txns, setTxns] = useState([])
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(() => new URLSearchParams(location.search).has('add'))
+  useEffect(() => {
+    if (new URLSearchParams(route.search).has('add')) setShowAdd(true)
+  }, [route.key,route.search])
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const lock = useRef(false)

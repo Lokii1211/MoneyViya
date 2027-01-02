@@ -1,3 +1,4 @@
+import { native } from './lib/platform'
 import { api } from './lib/supabase'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -97,16 +98,15 @@ function Protected({ children }) {
 // so they stay equivalently gated without needing a Protected wrapper each.
 function RootRoute() {
   const { isLoggedIn } = useApp()
-  return isLoggedIn ? <Layout /> : <Landing />
+  if (isLoggedIn) return <Layout />
+  const installed = native || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone
+  return installed ? <Navigate to={'/auth' + location.search} replace /> : <Landing />
 }
 
 function AppContent() {
-  const { theme, isLoggedIn, logout, login, token } = useApp()
+  const { isLoggedIn, logout, login, token } = useApp()
   const [status, setStatus] = useState(() => isLoggedIn ? 'checking' : 'ready')
   const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme || 'light')
-  }, [theme])
   useEffect(() => {
     const expire = () => { logout(); setStatus('ready') }
     const sync = e => { if (e.key === 'mv_token' && e.newValue !== token) window.location.reload() }
@@ -193,6 +193,7 @@ function AppContent() {
             <Route path="notifications" element={<Notifications />} />
             <Route path="delete-account" element={<DeleteAccount />} />
           </Route>
+          <Route path="*" element={<main className="page"><h1>Page unavailable</h1><a href="/">Return to Viya</a></main>} />
         </Routes>
       </Suspense>
     </>

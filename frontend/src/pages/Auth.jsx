@@ -59,9 +59,9 @@ export default function Auth() {
   return (
     <div className="auth-screen">
       <div className="auth-box">
-        <img src="/logo-192.png" alt="Viya" className="auth-logo-img" />
+        <img src="/logo-192.png?v=510" alt="Viya" className="auth-logo-img" />
         <h1 className="auth-title">Viya</h1>
-        <p className="auth-sub">Track your spending with Viya</p>
+        <p className="auth-sub">Daily spending, goals and reminders</p>
 
           <>
             <div className="auth-tabs">
@@ -76,7 +76,7 @@ export default function Auth() {
               <div className="input-wrap">
                 <Lock size={16}/>
                 <input type={showPass ? 'text' : 'password'} placeholder="Password" value={pass} onChange={e => setPass(e.target.value)} required minLength={tab === 'register' ? 8 : 1}/>
-                <button type="button" onClick={() => setShowPass(!showPass)} style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}}>
+                <button type="button" aria-label={showPass ? 'Hide password' : 'Show password'} onClick={() => setShowPass(!showPass)} style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}}>
                   {showPass ? <EyeOff size={16}/> : <Eye size={16}/>}
                 </button>
               </div>
@@ -84,12 +84,12 @@ export default function Auth() {
                 <div className="input-wrap">
                   <Lock size={16}/>
                   <input type={showPass2 ? 'text' : 'password'} placeholder="Confirm password" value={pass2} onChange={e => setPass2(e.target.value)} required/>
-                  <button type="button" onClick={() => setShowPass2(!showPass2)} style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}}>
+                  <button type="button" aria-label={showPass2 ? 'Hide confirmation' : 'Show confirmation'} onClick={() => setShowPass2(!showPass2)} style={{background:'none', border:'none', cursor:'pointer', padding:4, color:'var(--text3)'}}>
                     {showPass2 ? <EyeOff size={16}/> : <Eye size={16}/>}
                   </button>
                 </div>
               )}
-              {err && <p className="auth-err">{err}</p>}
+              {err && <p role="alert" className="auth-err">{err}</p>}
               <button type="submit" className="btn-primary full" disabled={loading}>
                 {loading ? 'Please wait...' : tab === 'login' ? 'Sign In' : 'Create free account'}
               </button>

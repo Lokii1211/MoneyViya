@@ -213,8 +213,14 @@ export default function Chat() {
   useLayoutEffect(()=>{
     const field=inputRef.current
     if(!field)return
-    field.style.height='0px'
-    field.style.height=Math.min(106,field.scrollHeight)+'px'
+    // A wrapped placeholder contributes to scrollHeight on narrow devices.
+    function resize() {
+      field.style.height='40px'
+      if (field.value) field.style.height=Math.max(40,Math.min(106,field.scrollHeight))+'px'
+    }
+    resize()
+    window.addEventListener('resize',resize)
+    return () => window.removeEventListener('resize',resize)
   },[input])
 
   function stopRecording(){
@@ -376,7 +382,7 @@ export default function Chat() {
       <div className="chat-hdr">
         <button className="back-btn" aria-label="Home" onClick={() => nav("/")} style={{ flexShrink: 0 }}><ArrowLeft size={20}/></button>
         <div className="chat-hdr-avatar">
-          <img src="/logo-192.png" alt="Viya" className="chat-hdr-img" />
+          <img src="/logo-192.png?v=510" alt="Viya" className="chat-hdr-img" />
           <div className="chat-hdr-dot" />
         </div>
         <div className="chat-hdr-info">
@@ -394,7 +400,7 @@ export default function Chat() {
       <nav className="coach-shortcuts" aria-label="Money coach">
         {['Today','Tomorrow','This week','This month','Plan a purchase','My goals','Daily reminder'].map((prompt,i)=><button key={prompt} disabled={loading} onClick={()=>sendMsg(["Today expenses","Tomorrow target"][i]||prompt)}>{tr(prompt)}</button>)}
       </nav>
-      {/* Messages area */}
+      <div className="chat-history">
       <div className="chat-msgs" ref={scrollAreaRef} onScroll={onScroll}>
 
         {/* Suggestions — only at start */}
@@ -419,7 +425,7 @@ export default function Chat() {
           return (
             <div key={i} className={`chat-row ${m.role}`}>
               {m.role === 'assistant' && (
-                <img src="/logo-192.png" alt="Viya" className="chat-row-avatar" />
+                <img src="/logo-192.png?v=510" alt="Viya" className="chat-row-avatar" />
               )}
               <div className="chat-row-col">
                 {/* Action badges — show above the bubble */}
@@ -477,7 +483,7 @@ export default function Chat() {
         {/* Typing indicator */}
         {loading && (
           <div className="chat-row assistant">
-            <img src="/logo-192.png" alt="Viya" className="chat-row-avatar" />
+            <img src="/logo-192.png?v=510" alt="Viya" className="chat-row-avatar" />
             <div className="chat-bubble assistant chat-typing-bubble">
               <div className="chat-typing-dots">
                 {[0,1,2].map(i => <span key={i} className="typing-dot" style={{animationDelay:`${i*0.15}s`}} />)}
@@ -496,6 +502,7 @@ export default function Chat() {
         </button>
       )}
 
+      </div>
       {/* Quick replies */}
       {quickReplies.length > 0 && !loading && messages.length > 2 && (
         <div className="chat-replies-row">
