@@ -1,3 +1,4 @@
+import HomeTools from '../components/HomeTools'
 import TodayHero from '../components/TodayHero'
 import {tr} from '../lib/i18n'
 import {dueOn} from '../lib/checkin'
@@ -13,7 +14,7 @@ import { useApp } from '../lib/store'
 import { api } from '../lib/supabase'
 import { getCurrentFestival, formatINR, getGreeting, getGreetingEmoji, getGreetingKey } from '../lib/utils'
 import { t, getLang } from '../lib/i18n'
-import { Plus, Flame, Target, BarChart3, Activity, CreditCard, Bell, PieChart, ChevronRight, HandCoins } from 'lucide-react'
+import { Flame, ChevronRight } from 'lucide-react'
 
 function getPeriod() {
   const h = new Date(Date.now() + 330*60000).getUTCHours()
@@ -106,24 +107,13 @@ export default function Home() {
     briefItems.push({ icon: '🎯', text: 'Review your daily spending limit', to: '/budget' })
   }
 
-  const actions = [
-    { icon: <Plus size={18}/>,        label:tr("Add Expense"), to: '/expenses?add=1',  color: 'var(--viya-success)' },
-    { icon: <Target size={18}/>,      label:tr("Goals"),       to: '/goals',     color: 'var(--viya-error)' },
-    { icon: <Flame size={18}/>,       label:tr("Habits"),      to: '/habits',    color: 'var(--viya-gold-500)' },
-    { icon: <Bell size={18}/>,        label:tr("Reminders"),   to: '/reminders', color: 'var(--primary)' },
-    { icon: <CreditCard size={18}/>,  label:tr("Bills"),       to: '/bills',     color: 'var(--viya-warning)' },
-    { icon: <PieChart size={18}/>,    label:tr("Budget"),      to: '/budget',    color: '#22D3EE' },
-    { icon: <HandCoins size={18}/>,   label:tr("Lending"),     to: '/lending',   color: '#A78BFA' },
-    { icon: <Activity size={18}/>,    label:tr("Health"),      to: '/health',    color: '#FF7062' },
-    { icon: <BarChart3 size={18}/>,   label:tr("Report"),      to: '/report',    color: 'var(--viya-primary-400)' },
-  ]
   const unpaidBills = bills.filter(b => b.status !== 'paid')
   const reduceMotion = useReducedMotion()
   const anim = (d) => reduceMotion ? {initial:false} : ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay: d } })
 
   return (
     <>
-    <div className="page page-padded">
+    <div className="page page-padded home-page">
       {failed ? <div role="alert" className="card">We couldn’t load your totals. <button className="btn-secondary" onClick={() => location.reload()}>Retry</button></div> : loading ? (
         <div>
           <motion.div {...anim(0)} className="home-greeting">
@@ -161,6 +151,7 @@ export default function Home() {
             </div>
           </div>
 
+          <div className="home-top">
           <TodayHero remaining={moneyLeft} goal={goals.some(g=>Number(g.current_amount)<Number(g.target_amount))}/>
           <div className="home-overview">
             <button className="today-tile" onClick={()=>nav('/budget')}>
@@ -176,8 +167,10 @@ export default function Home() {
               <b className={totalHabits?"":"habit-start"}>{totalHabits ? todayDone+'/'+totalHabits : tr('Start')}</b>
               <small><Flame aria-hidden="true" size={14}/> {totalHabits ? maxStreak+'-day streak' : tr('Add a habit')}</small>
             </button>
-          <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
           </div>
+          </div>
+          <HomeTools/>
+          <DailyCheck week={week} available key={data.routine.today} initial={data.routine} budget={budget} recent={data?.recent_transactions || []}/>
 
           {/* Festival banner */}
           {festival && (
@@ -271,21 +264,6 @@ export default function Home() {
               </div>
             </div>
           )}
-
-          {/* Quick Actions */}
-          <div className="stagger-children home-section">
-            <div className="title-m title-m-14 mb-8">{'⚡'} {tr("Quick Actions")}</div>
-            <div className="qa-grid-4">
-              {actions.map((a, i) => (
-                <button key={i} onClick={() => nav(a.to)} className={`qa-btn ripple ${i === 0 ? 'highlight' : 'normal'}`}>
-                  <div className="qa-icon-wrap" style={i !== 0 ? { background: a.color + '15', color: a.color } : undefined}>
-                    {a.icon}
-                  </div>
-                  <span className="qa-btn-label">{a.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Recent Activity */}
           <div className="home-section-20">

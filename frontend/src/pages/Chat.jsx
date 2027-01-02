@@ -213,8 +213,8 @@ export default function Chat() {
   useLayoutEffect(()=>{
     const field=inputRef.current
     if(!field)return
-    field.style.height='0px'
-    field.style.height=Math.min(106,field.scrollHeight)+'px'
+    field.style.height='auto'
+    field.style.height=Math.max(40,Math.min(106,field.scrollHeight))+'px'
   },[input])
 
   function stopRecording(){
@@ -394,7 +394,7 @@ export default function Chat() {
       <nav className="coach-shortcuts" aria-label="Money coach">
         {['Today','Tomorrow','This week','This month','Plan a purchase','My goals','Daily reminder'].map((prompt,i)=><button key={prompt} disabled={loading} onClick={()=>sendMsg(["Today expenses","Tomorrow target"][i]||prompt)}>{tr(prompt)}</button>)}
       </nav>
-      {/* Messages area */}
+      <div className="chat-history">
       <div className="chat-msgs" ref={scrollAreaRef} onScroll={onScroll}>
 
         {/* Suggestions — only at start */}
@@ -496,6 +496,7 @@ export default function Chat() {
         </button>
       )}
 
+      </div>
       {/* Quick replies */}
       {quickReplies.length > 0 && !loading && messages.length > 2 && (
         <div className="chat-replies-row">

@@ -1,6 +1,7 @@
+import { sectionFor } from '../lib/presentation'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Home, AlarmClock, Wallet, Flame, User, Bell, Search } from 'lucide-react'
+import { Home, AlarmClock, Wallet, Flame, User, Bell, Search, MessageCircle, ChartPie, Target, Settings } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNotificationStore } from '../stores'
 import { useHaptics } from '../hooks/useHaptics'
@@ -21,29 +22,23 @@ function AnimatedTabBar() {
   const haptics = useHaptics()
   const navItems = getNavItems()
 
-  const activeIndex = navItems.findIndex(item =>
-    item.end ? location.pathname === item.to : location.pathname.startsWith(item.to)
-  )
-
+  const extras = [
+    { to:'/chat', label:'Ask Viya', icon:MessageCircle },
+    { to:'/insights', label:'Insights', icon:ChartPie },
+    { to:'/goals', label:'Goals', icon:Target },
+    { to:'/settings', label:'Settings', icon:Settings }
+  ]
+  const active = sectionFor(location.pathname)
   return (
-    <nav className="bottom-nav" style={{ position: 'relative' }}>
-      {/* Animated active indicator */}
-      <motion.div
-        layoutId="tab-indicator"
-        style={{
-          position: 'absolute', top: 0, left: `${(activeIndex >= 0 ? activeIndex : 0) * 20}%`,
-          width: '20%', height: 3, borderRadius: '0 0 3px 3px',
-          background: 'var(--gradient-primary)',
-        }}
-        transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-      />
-
-      {navItems.map((item) => (
+    <nav className="bottom-nav" aria-label="Viya">
+      <NavLink className="rail-brand" to="/"><img src="/logo-192.png" alt=""/> Viya</NavLink>
+      {[...navItems, ...extras].map((item, index) => (
         <NavLink
           key={item.to}
           to={item.to}
           end={item.end}
-          className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
+          className={({ isActive }) => ['nav-item', index >= navItems.length ? 'rail-only' : '',
+            isActive ? 'active' : active === item.to ? 'parent-active' : ''].join(' ')}
           onClick={() => haptics.light()}
         >
           <motion.div whileTap={{ scale: 0.85 }} transition={{ duration: 0.1 }}>
@@ -83,16 +78,16 @@ export default function Layout() {
   }, [])
 
   return (
-    <div className="app-shell">
+    <div className={location.pathname === '/chat' ? 'app-shell chat-open' : 'app-shell'}>
       {location.pathname!=="/chat"&&<header className={`app-header${scrolled ? ' scrolled' : ''}`} role="banner">
-        <motion.div
-          style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
+        <motion.button type="button" aria-label={t('home')}
+          style={{ background: 'none', border: 0, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
           onClick={() => nav('/')}
           whileTap={{ scale: 0.97 }}
         >
           <img src="/logo-192.png" alt="Viya" className="app-header-logo" />
           <span className="app-header-title">Viya</span>
-        </motion.div>
+        </motion.button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <motion.button
             whileTap={{ scale: 0.9 }}

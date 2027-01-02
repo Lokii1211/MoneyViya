@@ -34,6 +34,14 @@ async function signIn(action, phone, password, name, source) {
 }
 
 export const api = {
+  async searchRecords(phone) {
+    const owner = phoneFilter(phone)
+    return Promise.all([
+      rows('transactions', 'GET', owner + '&order=created_at.desc&limit=200'),
+      rows('goals', 'GET', owner + '&status=eq.active&select=*&order=created_at.desc'),
+      rows('habits', 'GET', owner + '&select=*&order=created_at.asc'),
+    ])
+  },
   login: (phone, password) => signIn('login', phone, password),
   register: (phone, password, name, source) => signIn('register', phone, password, name, source),
   home: () => call({action:'home'}).then(r=>r.dashboard),

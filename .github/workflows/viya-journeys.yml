@@ -1,5 +1,8 @@
 name: Viya browser journeys
 on:
+  pull_request:
+    branches: [main]
+    paths: ['frontend/**', 'tests/browser_journey.py', '.github/workflows/viya-journeys.yml']
   workflow_dispatch:
   push:
     branches: [main]
@@ -24,6 +27,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          npm test
           npm run build
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
       - name: Run synthetic browser journeys

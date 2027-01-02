@@ -11,13 +11,13 @@ const MAX_RECENT = 5
 
 const QUICK_ACTIONS = [
   { emoji: '💸', label: 'Expenses', path: '/expenses' },
-  { emoji: '📊', label: 'Budget', path: '/report' },
+  { emoji: '📊', label: 'Budget', path: '/budget' },
   { emoji: '🎯', label: 'Goals', path: '/goals' },
   { emoji: '🔥', label: 'Habits', path: '/habits' },
   { emoji: '📄', label: 'Bills', path: '/bills' },
   { emoji: '💚', label: 'Health', path: '/health' },
   { emoji: '💬', label: 'Chat', path: '/chat' },
-  { emoji: '⚙️', label: 'Settings', path: '/profile' },
+  { emoji: '⚙️', label: 'Settings', path: '/settings' },
 ]
 
 function getRecentSearches() {
@@ -44,6 +44,15 @@ export default function Search() {
   const nav = useNavigate()
   const inputRef = useRef(null)
   const debounceRef = useRef(null)
+  const epoch = useRef(0)
+  const [failed, setFailed] = useState(false)
+  const invalidate = () => {
+    clearTimeout(debounceRef.current)
+    epoch.current++
+    setFailed(false)
+    setSearched(false)
+    setLoading(false)
+  }
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState({ transactions: [], goals: [], habits: [] })
@@ -54,6 +63,8 @@ export default function Search() {
   const totalResults = results.transactions.length + results.goals.length + results.habits.length
 
   const doSearch = useCallback(async (q) => {
+    invalidate()
+    const current = epoch.current
     const term = q.trim().toLowerCase()
     if (!term || !phone) {
       setResults({ transactions: [], goals: [], habits: [] })
@@ -65,11 +76,8 @@ export default function Search() {
     setSearched(true)
 
     try {
-      const [txns, goals, habits] = await Promise.all([
-        api.getTransactions(phone, 50),
-        api.getGoals(phone),
-        api.getHabits(phone),
-      ])
+      const [txns, goals, habits] = await api.searchRecords(phone)
+      if (current !== epoch.current) return
 
       const filteredTxns = (txns || []).filter(t =>
         (t.description || '').toLowerCase().includes(term) ||
@@ -93,15 +101,17 @@ export default function Search() {
 
       saveRecentSearch(q.trim())
       setRecentSearches(getRecentSearches())
-    } catch (err) {
-      console.error('Search error:', err)
+    } catch {
+      if (current !== epoch.current) return
+      setFailed(true)
+      setSearched(false)
     }
     setLoading(false)
   }, [phone])
 
   const handleQueryChange = (val) => {
     setQuery(val)
-    if (debounceRef.current) clearTimeout(debounceRef.current)
+    invalidate()
     if (!val.trim()) {
       setResults({ transactions: [], goals: [], habits: [] })
       setSearched(false)
@@ -116,6 +126,7 @@ export default function Search() {
   }
 
   const clearQuery = () => {
+    invalidate()
     setQuery('')
     setResults({ transactions: [], goals: [], habits: [] })
     setSearched(false)
@@ -130,8 +141,8 @@ export default function Search() {
 
   useEffect(() => {
     inputRef.current?.focus()
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
-  }, [])
+    return () => { epoch.current++; clearTimeout(debounceRef.current) }
+  }, [phone])
 
   const showEmpty = query.trim() === ''
   const showNoResults = searched && !loading && totalResults === 0
@@ -169,6 +180,8 @@ export default function Search() {
       </div>
 
       {/* Loading */}
+      {failed && <div role="alert">Couldn’t search. <button className="btn-secondary" onClick={() => doSearch(query)}>Retry</button></div>}
+      {query.trim() && <p className="body-s text-secondary">Searching the latest 200 entries, active goals and habits</p>}
       {loading && (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}>
           <Loader2 size={24} className="spin" style={{ color: 'var(--text-tertiary)', animation: 'spin 1s linear infinite' }} />

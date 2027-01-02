@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware'
 
 export const useUserStore = create(persist((set, get) => ({
   user: null, phone: '', token: '', isLoggedIn: false,
-  theme: 'light', language: 'en', persona: '',
+  theme: 'light', accent: 'Forest', pins: null, language: 'en', persona: '',
   onboardingCompleted: false, isPremium: false,
 
   login: (phone, token, user) => {
@@ -28,16 +28,13 @@ export const useUserStore = create(persist((set, get) => ({
     set({ user: null, phone: '', token: '', isLoggedIn: false, isPremium: false, persona: '', onboardingCompleted: false })
   },
   setUser: (user) => set(s => ({ user: typeof user === 'function' ? user(s.user) : user })),
-  setTheme: (theme) => { document.documentElement.setAttribute('data-theme', theme); set({ theme }) },
-  toggleTheme: () => {
-    const n = get().theme === 'light' ? 'dark' : 'light'
-    document.documentElement.setAttribute('data-theme', n)
-    set({ theme: n })
-  },
+  setTheme: theme => set({theme}),
+  setAccent: accent => set({accent}),
+  setPins: pins => set({pins}),
   setLanguage: (l) => set({ language: l }),
   setPersona: (p) => set({ persona: p }),
   completeOnboarding: () => set({ onboardingCompleted: true }),
-}), { name: 'viya-user', partialize: ({theme,language,phone,token,isLoggedIn}) => ({theme,language,phone,token,isLoggedIn}) }))
+}), { name: 'viya-user', partialize: ({theme,accent,pins,language,phone,token,isLoggedIn}) => ({theme,accent,pins,language,phone,token,isLoggedIn}) }))
 
 export const useFinanceStore = create((set, get) => ({
   transactions: [], goals: [], monthlyIncome: 0, monthlyExpenses: 0, dailyBudget: 0,
