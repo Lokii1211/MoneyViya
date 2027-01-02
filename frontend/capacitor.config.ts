@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 2000,
       launchAutoHide: true,
-      backgroundColor: '#0b0c12',
+      backgroundColor: '#f1f4f9',
       androidSplashResourceName: 'splash',
       showSpinner: false,
       androidScaleType: 'CENTER_CROP',
@@ -20,8 +20,8 @@ const config: CapacitorConfig = {
       splashImmersive: true,
     },
     StatusBar: {
-      style: 'dark',
-      backgroundColor: '#0b0c12',
+      style: 'light',
+      backgroundColor: '#f1f4f9',
     },
     Haptics: {},
     LocalNotifications: {
@@ -36,11 +36,11 @@ const config: CapacitorConfig = {
   android: {
     includePlugins: ['@capacitor/haptics', '@capacitor/local-notifications', '@capacitor/splash-screen', '@capacitor/status-bar'],
     allowMixedContent: false,
-    backgroundColor: '#0b0c12',
+    backgroundColor: '#f1f4f9',
   },
   ios: {
     contentInset: 'automatic',
-    backgroundColor: '#0b0c12',
+    backgroundColor: '#f1f4f9',
     preferredContentMode: 'mobile',
     scheme: 'Viya',
   },

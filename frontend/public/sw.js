@@ -1,4 +1,4 @@
-const CACHE_NAME = 'viya-v17-510';
+const CACHE_NAME = 'viya-v18-5101';
 const STATIC_ASSETS = [
   '/',
   '/logo-192.png?v=510',

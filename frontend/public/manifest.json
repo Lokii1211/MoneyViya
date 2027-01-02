@@ -9,8 +9,8 @@
     "standalone"
   ],
   "orientation": "portrait",
-  "background_color": "#0b0c12",
-  "theme_color": "#0b0c12",
+  "background_color": "#f1f4f9",
+  "theme_color": "#f1f4f9",
   "scope": "/",
   "lang": "en-IN",
   "dir": "ltr",

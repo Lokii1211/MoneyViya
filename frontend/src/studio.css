@@ -20,6 +20,10 @@ html[data-theme="light"][data-accent] {
   --ink:#141c2f;--muted:#49556c;--good:#096746;--bad:#aa3022;--interactive:var(--action);
   --shade:0 6px 16px #2334580d,inset 0 1px #fff9;color-scheme:light
 }
+html[data-theme="light"][data-accent="Frosted Aurora"] {
+  --ring:#595bce;--cool:#54dbca24;--glass:#ffffffd9;--frost:#ffffffbf;
+  --line:#3447802b;--shade:0 8px 24px #3447800d,inset 0 1px 0 #fff;
+}
 html[data-accent] body { background:var(--paper) }
 html[data-accent] .app-shell,.auth-screen,.welcome.welcome {
   background:radial-gradient(ellipse 18rem 18rem at 9% 5%,var(--glow),transparent 80%),

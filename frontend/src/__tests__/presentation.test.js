@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
-import { effectiveMode, defaultPins, validPins, sectionFor } from '../lib/presentation'
+import { appearance, effectiveMode, defaultPins, validPins, sectionFor } from '../lib/presentation'
 
 describe('personal layout', () => {
+  it('starts in Frosted Aurora light for new and incomplete profiles', () => {
+    for (const saved of [undefined, null, {}, {theme:'unknown', accent:'retired'}]) {
+      expect(appearance(saved)).toEqual({accent:'Frosted Aurora',theme:'light'})
+    }
+    expect(appearance({theme:'dark'})).toEqual({theme:'dark',accent:'Frosted Aurora'})
+  })
+  it('keeps saved modes independent of accents and uses preset defaults when switching', () => {
+    for (const accent of ['Cyber Mint AI','Obsidian Amber','Frosted Aurora']) {
+      for (const theme of ['light','dark','device']) expect(appearance({theme,accent})).toEqual({theme,accent})
+      expect(appearance({accent}).theme).toBe(accent === 'Frosted Aurora' ? 'light' : 'dark')
+    }
+  })
   it('preserves overrides and follows device changes only in device mode', () => {
     expect(effectiveMode('light', true)).toBe('light')
     expect(effectiveMode('dark', false)).toBe('dark')

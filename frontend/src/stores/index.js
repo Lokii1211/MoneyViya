@@ -1,11 +1,12 @@
 import { cancelDaily } from '../lib/dailyReminder'
+import { appearance } from '../lib/presentation'
 import { totals } from '../lib/account'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export const useUserStore = create(persist((set, get) => ({
   user: null, phone: '', token: '', isLoggedIn: false,
-  theme: 'dark', accent: 'Obsidian Amber', pins: null, language: 'en', persona: '',
+  ...appearance(), pins: null, language: 'en', persona: '',
   onboardingCompleted: false, isPremium: false,
 
   login: (phone, token, user) => {
@@ -29,14 +30,14 @@ export const useUserStore = create(persist((set, get) => ({
   },
   setUser: (user) => set(s => ({ user: typeof user === 'function' ? user(s.user) : user })),
   setTheme: theme => set({theme}),
-  setAccent: accent => set({accent}),
+  setAccent: accent => set(appearance({accent})),
   setPins: pins => set({pins}),
   setLanguage: (l) => set({ language: l }),
   setPersona: (p) => set({ persona: p }),
   completeOnboarding: () => set({ onboardingCompleted: true }),
 }), { name: 'viya-user', merge: (saved, current) => ({
   ...current, ...saved,
-  accent: saved?.accent || (saved?.theme === 'light' ? 'Frosted Aurora' : current.accent)
+  ...appearance(saved)
 }), partialize: ({theme,accent,pins,language,phone,token,isLoggedIn}) => ({theme,accent,pins,language,phone,token,isLoggedIn}) }))
 
 export const useFinanceStore = create((set, get) => ({

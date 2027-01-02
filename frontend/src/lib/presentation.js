@@ -1,5 +1,12 @@
-export const accents = ['Obsidian Amber', 'Cyber Mint AI', 'Frosted Aurora']
+export const defaultAccent = 'Frosted Aurora'
+export const accents = [defaultAccent, 'Obsidian Amber', 'Cyber Mint AI']
 export const modes = ['light', 'dark', 'device']
+
+export function appearance(saved) {
+  const accent = accents.includes(saved?.accent) ? saved.accent : defaultAccent
+  const theme = modes.includes(saved?.theme) ? saved.theme : accent === defaultAccent ? 'light' : 'dark'
+  return { theme, accent }
+}
 
 export function effectiveMode(mode, darkDevice) {
   return mode === 'dark' || (mode === 'device' && darkDevice) ? 'dark' : 'light'

@@ -1,6 +1,8 @@
 import { useLayoutEffect } from 'react'
 import { useUserStore } from '../stores'
-import { accents, effectiveMode } from './presentation'
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { native } from './platform'
+import { effectiveMode } from './presentation'
 
 export function AppProvider({ children }) {
   const theme = useUserStore(s => s.theme)
@@ -10,7 +12,15 @@ export function AppProvider({ children }) {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
       root.dataset.theme = effectiveMode(theme, media.matches)
-      root.dataset.accent = accents.includes(accent) ? accent : accents[0]
+      root.dataset.accent = accent
+      const color = getComputedStyle(root).getPropertyValue('--paper').trim()
+      const meta = document.querySelector('meta[name="theme-color"]')
+      if (meta && color) meta.content = color
+      if (native) {
+        const style = root.dataset.theme === 'light' ? Style.Light : Style.Dark
+        StatusBar.setStyle({ style }).catch(() => {})
+        if (color) StatusBar.setBackgroundColor({ color }).catch(() => {})
+      }
     }
     apply()
     if (theme === 'device') {

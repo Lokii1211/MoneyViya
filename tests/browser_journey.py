@@ -160,6 +160,8 @@ def store_previews(browser, session):
                                     ('/goals', '03-goal', 'Weekend trip'), ('/challenges', '04-week', '5 / 7')]:
             view.goto(ROOT+route)
             expect(view.get_by_text(marker,exact=False).first).to_be_visible()
+            expect(view.locator('html')).to_have_attribute('data-accent','Frosted Aurora')
+            expect(view.locator('html')).to_have_attribute('data-theme','light')
             if route == '/':
                 expect(view.get_by_text('6/7 days tracked',exact=False)).to_be_visible()
             view.evaluate('document.fonts.ready')
@@ -185,7 +187,11 @@ with sync_playwright() as pw:
         device=installed.new_page()
         device.add_init_script("""const media=window.matchMedia.bind(window);
             window.matchMedia=q=>q==='(display-mode: standalone)' ? {matches:true} : media(q)""")
+        device.emulate_media(color_scheme='dark')
         device.goto(ROOT+'/')
+        expect(device.locator('html')).to_have_attribute('data-accent','Frosted Aurora')
+        expect(device.locator('html')).to_have_attribute('data-theme','light')
+        expect(device.locator('meta[name="theme-color"]')).to_have_attribute('content','#f1f4f9')
         expect(device.locator('.auth-logo-img')).to_have_js_property('naturalWidth',192)
         expect(device.locator('.auth-logo-img')).to_have_attribute('src','/logo-192.png?v=510')
         expect(device.locator('.welcome')).to_have_count(0)
@@ -547,6 +553,12 @@ with sync_playwright() as pw:
             field.fill('')
             assert field.bounding_box()['height']<=48
         print('Appearance, shortcuts and composer passed')
+        page.goto(ROOT+'/settings')
+        look.get_by_role('button', name='Frosted Aurora', exact=True).click()
+        page.reload()
+        expect(look).to_be_visible()
+        expect(page.locator('html')).to_have_attribute('data-accent','Frosted Aurora')
+        expect(page.locator('html')).to_have_attribute('data-theme','light')
         store_previews(browser, ctx.storage_state())
         assert not errors, errors
         print('Challenge, registration, attribution, check-in, undo and goal passed')

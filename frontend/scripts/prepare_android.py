@@ -35,7 +35,7 @@ for image in res.glob("drawable*/splash.png"):
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
   <path android:fillColor="#FFFFFFFF" android:pathData="M2,8 L7,8 L11,15 L17,6 L22,6 L14,20 Q11,23 9,20 Z M9,6 A2.3,2.3 0,1 0,13.6,6 A2.3,2.3 0,1 0,9,6"/>
 </vector>''')
-(res / "values/viya.xml").write_text('<resources><color name="viya_launch">#0B0C12</color></resources>')
+(res / "values/viya.xml").write_text('<resources><color name="viya_launch">#F1F4F9</color></resources>')
 assert not json.loads((main/'assets/capacitor.config.json').read_text()).get('server',{}).get('url')
 assert (main/'assets/public/logo-192.png').read_bytes() == (base/'public/logo-192.png').read_bytes()
 for name in ['ic_launcher','ic_launcher_round']:
