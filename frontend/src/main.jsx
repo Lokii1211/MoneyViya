@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import './presentation.css'
+import './studio.css'
 
 // Retire deprecated on-device caches, including the old SMS import retry queue.
 try {

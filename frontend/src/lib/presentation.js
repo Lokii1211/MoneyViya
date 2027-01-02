@@ -1,4 +1,4 @@
-export const accents = ['Forest', 'Ocean', 'Plum']
+export const accents = ['Obsidian Amber', 'Cyber Mint AI', 'Frosted Aurora']
 export const modes = ['light', 'dark', 'device']
 
 export function effectiveMode(mode, darkDevice) {

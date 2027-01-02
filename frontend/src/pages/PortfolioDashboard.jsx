@@ -68,7 +68,7 @@ export default function PortfolioDashboard() {
           setHoldings(invData.map(inv => {
             const mapping = TYPE_MAP[inv.investment_type] || { type: inv.investment_type || 'Other', sector: 'Other' }
             const invested = Number(inv.invested_amount || 0)
-            const current = Number(inv.current_value || inv.invested_amount || 0)
+            const current = Number(inv.current_value ?? inv.invested_amount ?? 0)
             const returns_pct = invested > 0 ? Math.round(((current - invested) / invested) * 100) : 0
             return {
               name: inv.name,

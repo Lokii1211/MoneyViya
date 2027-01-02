@@ -16,7 +16,7 @@ export default function Appearance({ compact = false }) {
     </div>
     <div role="group" aria-label="Accent colour" className="look-choices">
       {accents.map(name => <button type="button" key={name} data-swatch={name}
-        onClick={() => setAccent(name)} aria-pressed={accent === name}>
+        onClick={() => { setAccent(name); setTheme(name==='Frosted Aurora' ? 'light' : 'dark') }} aria-pressed={accent === name}>
         <i aria-hidden="true"/>{name}
       </button>)}
     </div>

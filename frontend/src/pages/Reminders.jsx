@@ -217,7 +217,7 @@ export default function Reminders() {
         if (now - t >= 0 && now - t < 60000) {
           try{new Notification('Viya reminder', {
             body: 'Open Viya to review your reminder.',
-            icon: '/logo-192.png', tag: `rc-${r.id}`,
+            icon: '/logo-192.png?v=510', tag: `rc-${r.id}`,
           })}catch{setNotifPerm("unsupported");return}
           firedTodayRef.current[r.id] = todayStr
         }

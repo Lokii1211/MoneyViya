@@ -1,7 +1,7 @@
-const CACHE_NAME = 'viya-v16';
+const CACHE_NAME = 'viya-v17-510';
 const STATIC_ASSETS = [
   '/',
-  '/logo-192.png',
+  '/logo-192.png?v=510',
   '/manifest.json'
 ];
 
@@ -17,10 +17,10 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys => 
-      Promise.all(keys.filter(k => k.startsWith('viya-') && k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('viya-') && k !== CACHE_NAME).map(k => caches.delete(k))).then(() => self.clients.claim())
     )
   );
-  self.clients.claim();
+
 });
 
 // Fetch — Network-first for API, Cache-first for static assets
@@ -28,7 +28,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   
   if (event.request.method !== 'GET' || url.origin !== self.location.origin ||
-      url.pathname.startsWith('/api/') || url.search || event.request.headers.has('Authorization')) return;
+      url.pathname.startsWith('/api/') || (url.search && !(url.search === '?v=510' && url.pathname.startsWith('/logo-'))) || event.request.headers.has('Authorization')) return;
   // Network-first for navigation (HTML pages)
   if (event.request.mode === 'navigate') {
     event.respondWith(
@@ -64,8 +64,8 @@ self.addEventListener('push', event => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Viya', {
       body: data.body || '',
-      icon: '/logo-192.png',
-      badge: '/logo-192.png',
+      icon: '/logo-192.png?v=510',
+      badge: '/logo-192.png?v=510',
       vibrate: [200, 100, 200],
       data: data.url ? { url: data.url } : {}
     })

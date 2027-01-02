@@ -1,17 +1,4 @@
 /* Viya shell. Keep visual choices separate from income, warning and expense semantics. */
-html[data-accent] {
-  --ink:#172a25; --muted:#52645f; --paper:#f4f7f5; --panel:#fff; --line:#dce6e0;
-  --action:#09654d; --deep:#073d33; --tint:#def3e8; --pop:#d8f88e;
-  --interactive:var(--action); --glass:rgba(255,255,255,.89);
-  color-scheme:light;
-}
-html[data-accent="Ocean"] { --action:#1756ad; --deep:#102e65; --tint:#deedff; --pop:#a5f3ff; --paper:#f4f7fc }
-html[data-accent="Plum"] { --action:#74398c; --deep:#3b204f; --tint:#f2e7fa; --pop:#ffccb8; --paper:#faf6fc }
-html[data-theme="dark"][data-accent] {
-  color-scheme:dark;
-  --ink:#f6f8fc; --muted:#b7c1cc; --paper:#101418; --panel:#1a2027; --line:#333d49;
-  --interactive:var(--pop); --glass:rgba(26,32,39,.92);
-}
 html[data-accent] .app-shell {
   --bg:var(--paper); --surface:var(--panel); --bg2:var(--panel); --bg-card:var(--panel);
   --text:var(--ink); --text-primary:var(--ink); --text2:var(--muted); --text-secondary:var(--muted);
@@ -39,21 +26,6 @@ html[data-accent] .app-shell {
 .app-shell .bottom-nav .rail-only,.app-shell .bottom-nav .rail-brand,.app-shell.chat-open .bottom-nav { display:none }
 .app-shell :is(button,a,summary,input):focus-visible { outline:3px solid var(--interactive);outline-offset:2px }
 
-.app-shell .home-page .home-greeting { margin:8px 0 18px;min-width:0;overflow-wrap:anywhere }
-.app-shell .home-page .avatar { flex-shrink:0;background:var(--tint);color:var(--deep) }
-.home-page .home-top { display:grid;gap:12px }
-.home-top .today-scene,.home-top .home-overview { margin:0;min-width:0 }
-.home-top .today-scene,.home-top .today-tile,.app-shell .chat-root .chat-hdr,
-.app-shell .chat-root .chat-row .chat-bubble.user,.app-shell .chat-root .chat-bar-send.send,
-.home-page .hero-card.green { background:var(--gradient-primary);color:white }
-.home-top .today-scene { background:radial-gradient(ellipse at 84% 28%,#ffffff26,transparent 49%),var(--gradient-primary);display:flex;flex-direction:column;align-items:flex-start }
-.home-top .today-glass { width:100%;margin-top:auto }
-.home-top .today-scene h2 span:last-child { color:var(--pop) }
-.home-top .today-scene .next-task,.home-top .today-meter i,.app-shell .chat-hdr .chat-brief-pill { background:var(--pop);color:var(--deep) }
-.home-top .habit-tile,.app-shell .chat-root .coach-shortcuts button:first-child,
-.app-shell .chat-root .chat-suggestion-chip:first-child { background:var(--tint);color:var(--deep) }
-.home-top .home-overview>button { border-radius:20px }
-.home-page .rhythm { margin-block:12px }
 .home-tools { margin:16px 0 12px }
 .home-tools header,.home-tools footer,.look-details summary { display:flex;align-items:center;justify-content:space-between;gap:8px }
 .home-tools h2 { font:700 16px/1.4 var(--brand);margin:0 }
@@ -82,8 +54,8 @@ html[data-accent] .app-shell {
 .look-choices { grid-template-columns:repeat(3,minmax(0,1fr)) }
 .look-choices button { padding:9px 3px;gap:5px;border-radius:13px }
 .look-choices i { width:16px;height:16px;border-radius:50%;background:#09654d;box-shadow:0 0 0 1px #ffffff80 }
-[data-swatch="Ocean"] i { background:#1756ad }
-[data-swatch="Plum"] i { background:#74398c }
+[data-swatch="Cyber Mint AI"] i { background:#1756ad }
+[data-swatch="Frosted Aurora"] i { background:#74398c }
 
 .chat-root .chat-history { min-height:0;flex:1;position:relative;display:flex;flex-direction:column }
 .chat-root .chat-history .chat-scroll-btn { bottom:12px }
@@ -128,10 +100,6 @@ html[data-accent] .app-shell {
   .app-shell .bottom-nav .nav-label { font-size:14px }
   .app-shell .bottom-nav:has(.rail-only.active) .parent-active { background:none;color:var(--muted) }
   .app-shell .app-main .page.home-page { max-width:100% }
-  .home-page .home-top { grid-template-columns:1.1fr 1fr }
-  .home-top .home-overview { grid-template-columns:1.25fr 1fr }
-  .home-top .home-overview>button { padding:16px }
-  .home-top .home-overview>button b { font-size:clamp(20px,2.1vw,30px) }
   .chat-root .chat-history .chat-msgs,.app-shell .chat-root .chat-bar { padding-inline:max(24px,calc((100% - 724px)/2)) }
   .chat-root .coach-shortcuts { justify-content:safe center }
 }

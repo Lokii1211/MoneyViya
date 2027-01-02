@@ -1,3 +1,4 @@
+import { native } from './lib/platform'
 import { api } from './lib/supabase'
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -97,7 +98,9 @@ function Protected({ children }) {
 // so they stay equivalently gated without needing a Protected wrapper each.
 function RootRoute() {
   const { isLoggedIn } = useApp()
-  return isLoggedIn ? <Layout /> : <Landing />
+  if (isLoggedIn) return <Layout />
+  const installed = native || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone
+  return installed ? <Navigate to={'/auth' + location.search} replace /> : <Landing />
 }
 
 function AppContent() {

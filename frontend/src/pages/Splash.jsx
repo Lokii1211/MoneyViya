@@ -26,7 +26,7 @@ export default function Splash({ onComplete }) {
         transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
       >
         <motion.img
-          src="/logo-192.png"
+          src="/logo-192.png?v=510"
           alt="Viya"
           className="splash-logo"
           animate={{ scale: [1, 1.06, 1] }}

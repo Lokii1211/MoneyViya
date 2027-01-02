@@ -5,7 +5,7 @@ import { persist } from 'zustand/middleware'
 
 export const useUserStore = create(persist((set, get) => ({
   user: null, phone: '', token: '', isLoggedIn: false,
-  theme: 'light', accent: 'Forest', pins: null, language: 'en', persona: '',
+  theme: 'dark', accent: 'Obsidian Amber', pins: null, language: 'en', persona: '',
   onboardingCompleted: false, isPremium: false,
 
   login: (phone, token, user) => {
@@ -34,7 +34,10 @@ export const useUserStore = create(persist((set, get) => ({
   setLanguage: (l) => set({ language: l }),
   setPersona: (p) => set({ persona: p }),
   completeOnboarding: () => set({ onboardingCompleted: true }),
-}), { name: 'viya-user', partialize: ({theme,accent,pins,language,phone,token,isLoggedIn}) => ({theme,accent,pins,language,phone,token,isLoggedIn}) }))
+}), { name: 'viya-user', merge: (saved, current) => ({
+  ...current, ...saved,
+  accent: saved?.accent || (saved?.theme === 'light' ? 'Frosted Aurora' : current.accent)
+}), partialize: ({theme,accent,pins,language,phone,token,isLoggedIn}) => ({theme,accent,pins,language,phone,token,isLoggedIn}) }))
 
 export const useFinanceStore = create((set, get) => ({
   transactions: [], goals: [], monthlyIncome: 0, monthlyExpenses: 0, dailyBudget: 0,

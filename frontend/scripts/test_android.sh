@@ -47,8 +47,8 @@ for attempt in {1..12}; do
     if [ "$status" = 75 ]; then continue; fi
     exit "$status"
   }
-  if grep -q 'com.heyviya.app' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Start tracking free|Personal finance for India|Where did my|Sign in' "$RUNNER_TEMP/ui.xml"; then
-    echo 'Android 15 emulator launched the bundled Viya landing screen.'
+  if grep -q 'com.heyviya.app' "$RUNNER_TEMP/ui.xml" && ! grep -Eiq 'heyviya.vercel.app|Where did my|Start tracking free' "$RUNNER_TEMP/ui.xml" && grep -Eiq 'Sign in|Phone number|Daily spending, goals and reminders' "$RUNNER_TEMP/ui.xml"; then
+    echo 'Android 15 emulator launched the bundled Viya sign-in screen without web landing or URL bar.'
     exit 0
   fi
 done

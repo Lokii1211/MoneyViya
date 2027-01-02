@@ -1,7 +1,7 @@
 import { sectionFor } from '../lib/presentation'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { Home, AlarmClock, Wallet, Flame, User, Bell, Search, MessageCircle, ChartPie, Target, Settings } from 'lucide-react'
+import { Home, AlarmClock, Wallet, Flame, User, Bell, Search, MessageCircle, ChartPie, Target, Settings, Plus, TrendingUp } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useNotificationStore } from '../stores'
 import { useHaptics } from '../hooks/useHaptics'
@@ -10,10 +10,10 @@ import { t, getLang, tr } from '../lib/i18n'
 function getNavItems() {
   return [
     { to: '/', icon: Home, label: t('home'), end: true },
-    { to: '/reminders', icon: AlarmClock, label: 'Reminders' },
-    { to: '/wealth', icon: Wallet, label: 'Wealth' },
-    { to: '/habits', icon: Flame, label: 'Habits' },
-    { to: '/profile', icon: User, label: t('profile') },
+    { to: '/goals', icon: Target, label: 'Goals' },
+    { to: '/expenses?add=1', icon: Plus, label: 'Add' },
+    { to: '/portfolio', icon: TrendingUp, label: 'Portfolio' },
+    { to: '/reminders', icon: AlarmClock, label: 'Alerts' },
   ]
 }
 
@@ -25,19 +25,21 @@ function AnimatedTabBar() {
   const extras = [
     { to:'/chat', label:'Ask Viya', icon:MessageCircle },
     { to:'/insights', label:'Insights', icon:ChartPie },
-    { to:'/goals', label:'Goals', icon:Target },
+    { to:'/wealth', label:'Wealth', icon:Wallet },
+    { to:'/habits', label:'Habits', icon:Flame },
+    { to:'/profile', label:t('profile'), icon:User },
     { to:'/settings', label:'Settings', icon:Settings }
   ]
   const active = sectionFor(location.pathname)
   return (
     <nav className="bottom-nav" aria-label="Viya">
-      <NavLink className="rail-brand" to="/"><img src="/logo-192.png" alt=""/> Viya</NavLink>
+      <NavLink className="rail-brand" to="/"><img src="/logo-192.png?v=510" alt=""/> Viya</NavLink>
       {[...navItems, ...extras].map((item, index) => (
         <NavLink
           key={item.to}
           to={item.to}
           end={item.end}
-          className={({ isActive }) => ['nav-item', index >= navItems.length ? 'rail-only' : '',
+          className={({ isActive }) => ['nav-item', index >= navItems.length ? 'rail-only' : index === 2 ? 'nav-add' : '',
             isActive ? 'active' : active === item.to ? 'parent-active' : ''].join(' ')}
           onClick={() => haptics.light()}
         >
@@ -79,14 +81,14 @@ export default function Layout() {
   }, [])
 
   return (
-    <div className={location.pathname === '/chat' ? 'app-shell chat-open' : 'app-shell'}>
+    <div data-home={location.pathname === "/"} className={location.pathname === '/chat' ? 'app-shell chat-open' : 'app-shell'}>
       {location.pathname!=="/chat"&&<header className={`app-header${scrolled ? ' scrolled' : ''}`} role="banner">
         <motion.button type="button" aria-label={t('home')}
           style={{ background: 'none', border: 0, display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
           onClick={() => nav('/')}
           whileTap={{ scale: 0.97 }}
         >
-          <img src="/logo-192.png" alt="Viya" className="app-header-logo" />
+          <img src="/logo-192.png?v=510" alt="Viya" className="app-header-logo" />
           <span className="app-header-title">Viya</span>
         </motion.button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -118,6 +120,7 @@ export default function Layout() {
               </motion.span>
             )}
           </motion.button>
+          <button className="profile-link" aria-label={t('profile')} onClick={() => nav('/profile')}><User size={19}/></button>
         </div>
       </header>}
 

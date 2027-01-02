@@ -188,7 +188,7 @@ export default function Onboarding() {
             exit="exit"
             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           >
-            <img src="/logo-192.png" width="76" height="76" style={{borderRadius:21,marginBottom:20}} alt="Viya"/>
+            <img src="/logo-192.png?v=510" width="76" height="76" style={{borderRadius:21,marginBottom:20}} alt="Viya"/>
             <h2>Start with one purchase</h2>
             <p className="ob-sub">Enter what you spent today. You can set a daily limit or savings goal later.</p>
             <button className="btn-primary" style={{marginTop:20,width:'100%'}} onClick={startToday} disabled={saving}>{saving?'Opening…':'Log my first expense'}</button>
