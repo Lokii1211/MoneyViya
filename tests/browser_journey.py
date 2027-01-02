@@ -508,12 +508,16 @@ with sync_playwright() as pw:
             page.goto(ROOT+'/chat')
             field=page.locator('.chat-bar-input')
             expect(field).to_be_visible()
+            expect(field).to_have_value('')
+            print('Composer at',width,field.bounding_box())
             assert field.bounding_box()['height']<=48
             field.fill('one\ntwo\nthree\nfour')
             assert 80<=field.bounding_box()['height']<=107
             bar=page.locator('.chat-bar')
             assert bar.evaluate('el => el.scrollWidth <= el.clientWidth+1 && el.getBoundingClientRect().bottom <= innerHeight+1')
             screen('composer-'+str(width))
+            field.fill('')
+            assert field.bounding_box()['height']<=48
         print('Appearance, shortcuts and composer passed')
         store_previews(browser, ctx.storage_state())
         assert not errors, errors

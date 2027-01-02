@@ -213,8 +213,14 @@ export default function Chat() {
   useLayoutEffect(()=>{
     const field=inputRef.current
     if(!field)return
-    field.style.height='auto'
-    field.style.height=Math.max(40,Math.min(106,field.scrollHeight))+'px'
+    // A wrapped placeholder contributes to scrollHeight on narrow devices.
+    function resize() {
+      field.style.height='40px'
+      if (field.value) field.style.height=Math.max(40,Math.min(106,field.scrollHeight))+'px'
+    }
+    resize()
+    window.addEventListener('resize',resize)
+    return () => window.removeEventListener('resize',resize)
   },[input])
 
   function stopRecording(){

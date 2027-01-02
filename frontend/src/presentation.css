@@ -162,3 +162,6 @@ html[data-accent] .app-shell {
 .month-review meter { display:block;width:100%;height:12px;margin-top:6px }
 .month-review a { color:var(--interactive);display:inline-flex;align-items:center;gap:5px }
 .month-review details { margin-top:6px;border-top:1px solid var(--line) }
+
+.chat-root .chat-bar textarea.chat-bar-input:placeholder-shown { overflow:hidden }
+.chat-root .chat-bar textarea.chat-bar-input::placeholder { white-space:nowrap;text-overflow:ellipsis;overflow:hidden }
